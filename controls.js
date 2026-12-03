@@ -5,13 +5,14 @@ export function flightControls(field, settings, message) {
   const resetters = [];
   function axis(label, key) {
     const wrapper = document.createElement('label');
-    wrapper.className = 'flight-axis';
+    wrapper.className = 'flight-axis axis-' + key;
     wrapper.textContent = label;
     const slider = document.createElement('input');
     Object.assign(slider, {type:'range', min:-100, max:100, value:0});
     slider.setAttribute('aria-label', label);
     wrapper.append(slider);
-    actions.prepend(wrapper);
+    field.append(wrapper);
+    field.classList.add('has-' + key);
     const reset = () => {slider.value = 0; input[key] = 0};
     slider.oninput = () => {input[key] = Number(slider.value)/100};
     slider.onpointerdown = e => slider.setPointerCapture(e.pointerId);
@@ -19,7 +20,7 @@ export function flightControls(field, settings, message) {
     resetters.push(reset);
   }
   if (settings.thrust) {
-    axis('Thrust − / +','thrust');
+    axis('Thrust ↑ / ↓','thrust');
     for (const key of ['e','q']) actions.querySelector('[data-key='+key+']').hidden = true;
   }
   if (settings.yaw) axis('Yaw ← / →','yaw');
