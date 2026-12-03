@@ -61,7 +61,7 @@ export function fly(id,level,air,s,events){
   const hills=region===0?Math.max(0,Math.sin(x*.009-z*.014))*Math.min(16,Math.abs(x)*.055):0;
   let natural=6.8+broad+rolling+hills;
   if(id===0)natural+=bump(x,z,-95,-238,70,105,23)+bump(x,z,130,-270,85,150,40);
-  if(id===1)natural+=bump(x,z,155,-245,90,75,9)-bump(x,z,-80,-155,24,140,12);
+  if(id===1)natural+=bump(x,z,155,-245,90,75,9)-bump(x,z,-80+22*Math.sin(z*.019),-155,24,195,19);
   if(id===4)natural+=bump(x,z,-220,-340,94,115,66)+bump(x,z,-85,-390,30,95,30)-bump(x,z,-105,-275,24,82,12);
   if(id===5)natural=T.MathUtils.lerp(natural,-4,1-T.MathUtils.smoothstep(Math.hypot((x-waterSource.x)/1.25,z-waterSource.z),36,58));
   if(id===6)natural+=bump(x,z,-110,-210,55,100,14);
@@ -75,7 +75,7 @@ export function fly(id,level,air,s,events){
   const a=rawHeight(ix,iz),b=rawHeight(ix+4,iz),c=rawHeight(ix,iz+4),d=rawHeight(ix+4,iz+4);
   return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
  }
- const terrain=new T.PlaneGeometry(1280,1280,320,320);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(region===3?(Math.abs(x%48)<5||Math.abs(z%48)<5?0x545b60:0x96958a):h<-.2&&(region===2||fireMission)?0x27677d:id===4&&h>38?0xc8d5dc:id===4&&h>24?0x78828b:fireMission&&Math.hypot(x-target.x,z-target.z)<33?0x51463b:region===2?0xb5aa7a:region===1?0x66855a:0x8c9975);const variation=.94+.055*Math.sin(x*.045+z*.018)+.045*Math.cos(z*.071-x*.024)+rand()*.035;col.multiplyScalar(variation);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,flatShading:true})));
+ const terrain=new T.PlaneGeometry(1280,1280,320,320);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(region===3?(Math.abs(x%48)<5||Math.abs(z%48)<5?0x545b60:0x96958a):h<-.2&&(region===2||fireMission||id===1)?0x27677d:id===4&&h>38?0xc8d5dc:id===4&&h>24?0x78828b:fireMission&&Math.hypot(x-target.x,z-target.z)<33?0x51463b:region===2?0xb5aa7a:region===1?0x66855a:0x8c9975);const variation=.94+.055*Math.sin(x*.045+z*.018)+.045*Math.cos(z*.071-x*.024)+rand()*.035;col.multiplyScalar(variation);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,flatShading:true})));
  // Irregular rock faces share a single draw call across the mountain range.
  const ridgePositions=[],ridgeColors=[];
  const ridgeClusters=region===0?[[-475,-330],[-460,145],[165,-520],[430,-250]]:region===1?[[-490,-260],[320,-520]]:region===2?[[-485,-300],[-460,190]]:[];
@@ -101,6 +101,9 @@ export function fly(id,level,air,s,events){
  if(region===3){for(let k=-8;k<=8;k++){box(0xd5caa2,k*48,.045,-140,.18,.03,460);box(0xd5caa2,0,.045,k*48,460,.03,.18)}}
  if(region===2){let sea=box(0x377e97,235,-.12,-125,430,.12,800);sea.material=new T.MeshStandardMaterial({color:0x377e97,roughness:.35,metalness:.15});for(let k=0;k<30;k++){let wave=box(0x74a7b6,60+rand()*330,-.045,-505+rand()*735,2+rand()*9,.025,.18);wave.rotation.y=(rand()-.5)*.4}}
  if(fireMission)ell(0x377e97,waterSource.x,-.12,waterSource.z,48,.12,38);
+ if(id===1){for(let rz=-420;rz<=80;rz+=8){const rx=-80+22*Math.sin(rz*.019);if(height(rx,rz)<-.2)box(0x377e97,rx,-.09,rz,13,.1,8.3)}}
+ if(id===4){for(let j=0;j<15;j++){let px=target.x-6+rand()*12,pz=target.z-9+rand()*18;let rock=mesh(new T.DodecahedronGeometry(1,0),0x87949b,px,height(px,pz)-.3,pz);rock.scale.set(1.3+rand(),.7+rand(),1.2+rand())}}
+ if(truckMission){for(let j=0;j<3;j++){const bx=target.x-30-j*12,bz=target.z+24;let tank=mesh(new T.CylinderGeometry(4,4,9,20),0xb3b6a8,bx,4.5,bz);mesh(new T.CylinderGeometry(4.2,4.2,.3,20),0x575e60,bx,9.15,bz);blocks.push({x:bx,z:bz,h:9.3})}}
  if(id===2){let lh=height(target.x+12,target.z);mesh(new T.CylinderGeometry(2.3,3,17,12),0xf0e8d6,target.x+12,lh+8.5,target.z);mesh(new T.CylinderGeometry(2.8,2.8,2,12),0xb54132,target.x+12,lh+16,target.z);ell(0xead77d,target.x+12,lh+18,target.z,2.6,1.3,2.6)}
  if(id===1){let g=height(target.x+11,target.z);box(0x876247,target.x+11,g+2,target.z,9,4,7);let roof=box(0x3e4b43,target.x+11,g+4.2,target.z,10,.6,8);roof.rotation.z=.05}
  if(truckMission){for(let j=0;j<6;j++){let bx=target.x+20+j*12;box(0x696e72,bx,3,target.z-16,10,6,13);box(0xe0b54b,bx,6.1,target.z-16,10.2,.2,13.2)}}
@@ -136,7 +139,8 @@ export function fly(id,level,air,s,events){
  // The hoist cable lives in world space so it hangs independently of aircraft attitude.
  const hoistMount=new T.Vector3(0,-.85,0),anchor=new T.Vector3(),hook=new T.Vector3(),cableDelta=new T.Vector3(),upAxis=new T.Vector3(0,1,0),pickupStart=new T.Vector3();
  const harnessHeight=truckMission?1.9:cargoMission?1.48:1.42;
- let waterLoaded=false,drops=0;const requiredDrops=2;
+ let waterLoaded=false,drops=0,dropFx=0;const requiredDrops=2;
+ const spray=new T.Group();scene.add(spray);if(fireMission){for(let j=0;j<36;j++){const d=mesh(orb,0x8ed9eb,0,0,0,spray);d.scale.set(.12,.35,.12)}spray.visible=false}
  const flames=new T.Group();scene.add(flames);if(fireMission){flames.position.set(target.x,gy,target.z);for(let j=0;j<20;j++){let fx=(rand()-.5)*27,fz=(rand()-.5)*23,fh=1.8+rand()*4;let flame=mesh(new T.ConeGeometry(.9+rand(),fh,7),j%2?0xff9625:0xef451b,fx,fh*.5,fz,flames);flame.material=new T.MeshBasicMaterial({color:j%2?0xff9625:0xef451b});ell(0x55534c,fx,fh+2+rand()*3,fz,1.3,2.3,1.3,flames)}}
  const bucket=new T.Group();craft.add(bucket);if(fireMission){tube(bucket,[0,-.8,0],[0,-2.4,0],.035,black);mesh(new T.CylinderGeometry(.42,.65,.8,12),0xe96c26,0,-2.75,0,bucket);bucket.visible=false}
  function objective(){return fireMission&&!waterLoaded&&!aboard?waterSource:target}
@@ -168,7 +172,7 @@ export function fly(id,level,air,s,events){
  for(let mz=0;mz<255;mz+=10){for(let mx=0;mx<240;mx+=10){
   const wx=world.minX+(mx+5-10)/mapScale,wz=world.minZ+(mz+5-10)/mapScale;
   const h=height(wx,wz),light=Math.round(Math.max(19,Math.min(53,24+h*1.1)));
-  const tint=(region===2||fireMission)&&h<0?'hsl(190 35% 37%)':region===3?'hsl(145 7% 39%)':id===4&&h>35?'hsl(205 12% 70%)':'hsl(125 18% '+light+'%)';
+  const tint=(region===2||fireMission||id===1)&&h<0?'hsl(190 35% 37%)':region===3?'hsl(145 7% 39%)':id===4&&h>35?'hsl(205 12% 70%)':'hsl(125 18% '+light+'%)';
   terrainMarkup+='<rect x="'+mx+'" y="'+mz+'" width="10" height="10" fill="'+tint+'"/>';
  }}
  map.querySelector('#mapTerrain').innerHTML=terrainMarkup;
@@ -214,7 +218,7 @@ export function fly(id,level,air,s,events){
  if(Math.hypot(vx,vz)>(fireMission&&waterLoaded?5:boatMission?3.8:2.5)||Math.abs(vy)>2){msg('Slow to a steady hover.');return}
  if(loadKg>air[2]){msg('Load '+loadKg+' kg exceeds aircraft capacity. Equip a heavier aircraft.');return}
  if(fireMission){if(!waterLoaded){waterLoaded=true;bucket.visible=true;winch.textContent='Drop water';beacon.position.set(target.x,gy,target.z);msg('Bucket filled. Head to the fire.')}
- else{waterLoaded=false;bucket.visible=false;drops++;flames.scale.setScalar(Math.max(.1,1-drops/requiredDrops));if(drops>=requiredDrops){aboard=true;flames.visible=false;beacon.position.set(0,baseY+.3,0);winch.textContent='Fire out';msg('Fire extinguished. Return to base.')}else{winch.textContent='Fill bucket';beacon.position.set(waterSource.x,0,waterSource.z);msg('Fire reduced. Refill the bucket.')}}return}
+ else{waterLoaded=false;bucket.visible=false;dropFx=1.35;spray.position.set(x,y-3,z);spray.visible=true;drops++;flames.scale.setScalar(Math.max(.1,1-drops/requiredDrops));if(drops>=requiredDrops){aboard=true;flames.visible=false;beacon.position.set(0,baseY+.3,0);winch.textContent='Fire out';msg('Fire extinguished. Return to base.')}else{winch.textContent='Fill bucket';beacon.position.set(waterSource.x,0,waterSource.z);msg('Fire reduced. Refill the bucket.')}}return}
  hoist=hoistDuration;pickupStart.copy(payload.position);rope.visible=true;
  }
  function down(e){if(paused||ended)return;let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();if('wasdqerc'.split('').includes(k)){e.preventDefault();keys.add(k);if(!e.repeat)action(k)}if(k==='p'||k==='escape'){e.preventDefault();pause()}}
@@ -240,6 +244,7 @@ export function fly(id,level,air,s,events){
  }
  let slowFrames=0;const cameraOffset=new T.Vector3(),cameraAim=new T.Vector3();function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055&&++slowFrames>=8&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.8));slowFrames=0}let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;
  if(boatMission){target.x=tx0+Math.sin(clock*.19)*19;target.z=tz0+Math.cos(clock*.15)*14;boat.position.set(target.x,.12*Math.sin(clock*1.7),target.z);boat.rotation.y=Math.sin(clock*.15)*.5;gy=1.4+boat.position.y;if(!aboard&&!hoist)payload.position.set(target.x,gy,target.z);if(!aboard)beacon.position.set(target.x,gy,target.z)}
+ if(dropFx>0){dropFx=Math.max(0,dropFx-dt);const t=1-dropFx/1.35;spray.visible=dropFx>0;spray.children.forEach((m,j)=>{const angle=j*2.399,r=(.3+(j%7)*.22)*t*5;m.position.set(Math.cos(angle)*r,-t*(5+j%9),Math.sin(angle)*r)})}
  if(fireMission&&!aboard)flames.children.forEach((m,j)=>{if(j%2===0)m.scale.y=.85+.24*Math.sin(clock*4+j)});
  const floor=Math.hypot(x,z)<=7.5?padTop:height(x,z),alt=y-floor-1.36;
  if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;let moving=!grounded&&!landing,blend=1-Math.exp(-dt*(s.craft===1?4.4:s.craft>=2?2.1:3.2)),speed=air[3]/12*((aboard&&!fireMission)||hoist||waterLoaded?1-loadKg/air[2]*.25:1);
@@ -252,7 +257,7 @@ export function fly(id,level,air,s,events){
  const gust=wind*(.8+.35*Math.sin(clock*.8+id)+.22*Math.sin(clock*2.1));
  if(moving){vx+=Math.cos(windAngle)*gust*dt*3;vz+=Math.sin(windAngle)*gust*dt*3;vy+=wind*.22*Math.sin(clock*1.8)*dt;}
  x=T.MathUtils.clamp(x+vx*dt,world.minX,world.maxX);z=T.MathUtils.clamp(z+vz*dt,world.minZ,world.maxZ);y=Math.min(120,y+vy*dt);
- if((region===2||fireMission)&&height(x,z)<-.2&&y<1.4){finish(false,'Water impact. Stay above the surface.');return}
+ if((region===2||fireMission||id===1)&&height(x,z)<-.2&&y<1.4){finish(false,'Water impact. Stay above the surface.');return}
  if(roofMission&&Math.abs(x-target.x)<10&&Math.abs(z-target.z)<10&&y<23.8){finish(false,'Rooftop impact. Keep the aircraft above the roof.');return}
  const touchdownFloor=Math.hypot(x,z)<=7.5?padTop:height(x,z);if(!grounded&&y<=touchdownFloor+1.36&&vy<=0){if(vy<-3.5||Math.hypot(vx,vz)>4){finish(false,'Terrain impact. Slow down and descend gently for a controlled touchdown.');return}grounded=true;y=touchdownFloor+1.36;vx=vz=vy=0;if(Math.hypot(x,z)<=7.5){if(aboard){finish(true,'Safe delivery at base. Dispatch has cleared your aircraft for its next flight.');return}msg('Back at base. The pickup is still waiting.')}else msg('Landed away from base. Lift off to continue.')}
  if(moving&&trees.some(t=>Math.abs(x-t.x)<t.h*.15&&Math.abs(z-t.z)<t.h*.15&&y<height(t.x,t.z)+t.h*.94)){finish(false,'Tree strike. Climb above the canopy or follow the open corridor to the beacon.');return}
@@ -264,7 +269,7 @@ export function fly(id,level,air,s,events){
   payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,anchor.y-harnessHeight-.15,t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
   if(!hoist){aboard=true;payload.visible=rope.visible=truckMission;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}
- }if(aboard&&truckMission){craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);payload.position.set(anchor.x,Math.max(height(x,z),anchor.y-5.5),anchor.z);hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize())}rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
+ }if(aboard&&truckMission){if(Math.hypot(x,z)>10&&y-height(x,z)<6){finish(false,'Sling load struck the ground. Keep at least 6 m of clearance until reaching base.');return}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);payload.position.set(anchor.x,Math.max(height(x,z),anchor.y-5.5),anchor.z);hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize())}rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
  const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);
  cameraOffset.set(Math.sin(azimuth)*horizontal,radius*Math.sin(elevation),Math.cos(azimuth)*horizontal);
  camera.position.copy(craft.position).add(cameraOffset);camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.6);
@@ -272,7 +277,7 @@ export function fly(id,level,air,s,events){
  if(rain){rain.position.set(x,y-10,z);let p=rain.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]-=dt*(weather==='Snow'?2:15);if(p.array[i*3+1]<0)p.array[i*3+1]+=45}p.needsUpdate=true}
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
  const bearing=(Math.atan2(-Math.cos(windAngle),Math.sin(windAngle))*180/Math.PI+360)%360,windFrom=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8],windArrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing/45)+4)%8];
- instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m · FUEL '+Math.ceil(fuel)+' L · WIND FROM '+windFrom+' '+Math.round(bearing)+'° '+windArrow+' '+Math.round(gust*7)+' km/h';
+ instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m · FUEL '+Math.ceil(fuel)+' L · WIND FROM '+windFrom+' '+(Math.round(bearing)%360)+'° '+windArrow+' '+Math.round(gust*7)+' km/h';
  tip.textContent=noticeUntil>clock?notice:hoist?'Hoisting '+loadKg+' kg · maintain clearance':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):aboard?(dist<8?'Slow down and gently descend onto the helipad':dir+' Base helipad · '+Math.round(dist)+' m'):fireMission?(waterLoaded?'Fire '+drops+'/'+requiredDrops+' · '+dir+' '+Math.round(dist)+' m · Drop water at 8–24 m':'Lake · '+dir+' '+Math.round(dist)+' m · Fill bucket at 3–16 m'):dist<pickupRadius?(y-gy>16?'Descend below 16 m above target':y-gy<3?'Climb above the target':(cargoMission?'Use Cargo (C)':'Use Winch (R)')+' · '+loadKg+' kg'):dir+' '+(boatMission?'Moving rescue boat':roofMission?'Rooftop pickup':truckMission?'Utility vehicle':'Pickup beacon')+' · '+Math.round(dist)+' m';
  field.querySelector('#stage').textContent=fireMission?' · WATER DROPS '+drops+'/'+requiredDrops:aboard?' · RETURN':hoist?' · HOISTING':' · OUTBOUND';
  if(!mapBody.hidden)updateMap();audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
