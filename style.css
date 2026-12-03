@@ -14,3 +14,29 @@
 
 /* Rotor10: accessible flight controls and collapsible tactical map */
 .axis-thrust .axis-track{width:clamp(54px,10vw,68px);height:clamp(145px,37dvh,195px)}.axis-yaw .axis-track{width:clamp(155px,34vw,220px);height:58px}.axis-thrust .axis-track i,.axis-yaw .axis-track i{width:30px;height:30px}.has-yaw .pad,.has-yaw .tilt-panel{bottom:112px}.has-thrust.swapped .pad,.has-thrust.swapped .tilt-panel{bottom:225px}.winch-control{bottom:max(7px,env(safe-area-inset-bottom));right:106px;z-index:4}.flightmap{position:absolute;right:10px;top:112px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:4px;color:white}.flightmap button{background:#1e302ce5;color:white;padding:9px 14px;border:1px solid #ffffff55;border-radius:8px;min-height:40px}.flightmap #flightMapBody{width:clamp(112px,26vw,170px);background:#1e302cf5;border:1px solid #ffffff55;border-radius:8px;padding:5px}.flightmap #flightMapBody[hidden]{display:none}.flightmap svg{display:block;width:100%;max-height:37dvh}.flightmap small{font-size:9px;display:block;text-align:center}.modal #calibrateTilt{display:block;width:100%;margin:8px 0}@media(max-height:460px) and (min-width:561px){.flightmap{top:64px;right:10px}.has-thrust.swapped .pad,.has-thrust.swapped .tilt-panel{bottom:190px}#flight .flightactions{right:90px}}@media(max-width:360px){.axis-yaw .axis-track{width:130px}.winch-control{right:94px;padding:10px 7px}}
+
+/* Rotor22: compact navigation header and left-side flight readouts */
+#flight .hud{z-index:3;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
+#flight .hud #instruments{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 10px;max-width:none;white-space:nowrap;font-size:11px;padding:6px 9px;margin-left:auto}
+#flight .flight-readouts{position:absolute;left:max(10px,env(safe-area-inset-left));top:118px;z-index:3;display:grid;gap:6px;color:#fff;pointer-events:none;font-variant-numeric:tabular-nums}
+.flight-readouts>div{min-width:100px;display:grid;gap:2px;background:#152822d9;border:1px solid #ffffff50;border-radius:7px;padding:6px 9px}
+.flight-readouts span{font-size:9px;letter-spacing:.5px;color:#b9d6cd;font-weight:700;white-space:nowrap}
+.flight-readouts strong{font-size:19px;line-height:1.05;white-space:nowrap}
+.flight-readouts .flight-fuel{padding:4px 9px}
+.flight-readouts .flight-fuel strong{font-size:13px}
+#flight .flighttip{z-index:2}
+@media(max-width:560px){
+ #flight .hud{flex-wrap:nowrap;gap:3px}
+ #flight .hud #instruments{margin-left:0;margin-right:auto;flex-direction:column;align-items:flex-start;gap:2px;font-size:10px;padding:5px}
+ #flight .hud button{padding:5px;min-width:32px}
+ #flight .flight-readouts{top:160px}
+}
+@media(max-height:460px) and (min-width:561px){
+ #flight .flight-readouts{top:56px;display:flex;gap:3px;align-items:start}
+ .flight-readouts>div{min-width:0;padding:4px 6px}
+ .flight-readouts span{font-size:8px;letter-spacing:0}
+ .flight-readouts strong{font-size:15px}
+ .flight-readouts .flight-fuel{padding:4px 6px}
+ .flight-readouts .flight-fuel strong{font-size:13px}
+ #flight .flighttip{top:108px;left:50%;transform:translateX(-50%);max-width:43%;padding:5px 8px}
+}
