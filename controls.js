@@ -26,22 +26,8 @@ export function flightControls(field, settings, message) {
   if (settings.yaw) axis('Yaw ← / →','yaw');
   let neutral, active=true, previousAngle;
   const pad = field.querySelector('.pad');
-  const panel = document.createElement('div');
-  panel.className = 'tilt-panel';
-  const status = document.createElement('span');
-  const arrows = document.createElement('button');
-  arrows.textContent = 'Use arrows';
-  panel.append(status, arrows);
-  let steering = settings.tilt;
-  arrows.onclick = () => {
-    steering = false;
-    input.x = input.z = 0;
-    window.removeEventListener('deviceorientation',orient);
-    panel.remove();
-    pad.style.display = '';
-  };
   function orient(e) {
-    if (!active || !steering || !Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
+    if (!active || !Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
     const angle = (screen.orientation?.angle ?? window.orientation ?? 0)*Math.PI/180;
     if (!neutral || previousAngle!==angle) neutral = [e.gamma,e.beta];
     previousAngle = angle;
@@ -49,23 +35,20 @@ export function flightControls(field, settings, message) {
     const axisValue = v => Math.sign(v)*Math.min(1,Math.max(0,Math.abs(v)-2)*settings.sensitivity/20);
     input.x = axisValue(side*Math.cos(angle)+pitch*Math.sin(angle));
     input.z = axisValue(pitch*Math.cos(angle)-side*Math.sin(angle));
-    if(status.textContent !== 'Tilt active') status.textContent = 'Tilt active';
   }
   async function enable() {
     try {
       const sensor = window.DeviceOrientationEvent;
-      if (!sensor) {status.textContent = 'Tilt unavailable';return}
+      if (!sensor) {if(active) message('Tilt unavailable. Choose Arrows in Flight Settings.');return}
       if (sensor.requestPermission && await sensor.requestPermission() !== 'granted') {
-        status.textContent = 'Motion access declined';
+        if(active) message('Motion access declined. Choose Arrows in Flight Settings.');
         return;
       }
-      if(active && steering) window.addEventListener('deviceorientation',orient);
-    } catch {status.textContent = 'Tilt unavailable'}
+      if(active) window.addEventListener('deviceorientation',orient);
+    } catch {if(active) message('Tilt unavailable. Choose Arrows in Flight Settings.')}
   }
-  if (steering) {
+  if (settings.tilt) {
     pad.style.display = 'none';
-    status.textContent = 'Tilt · waiting for motion';
-    field.append(panel);
     enable();
   }
   input.reset = () => {neutral=null;input.x=input.z=0;resetters.forEach(reset=>reset())};
