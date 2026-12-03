@@ -133,11 +133,15 @@ export function fly(id,level,air,s,events){
   const count=region===0?220:80,stones=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),mat(region===2?0xa89e84:0x8c918a),count);
   for(let i=0;i<count;i++){let sx=(rand()-.5)*690,sz=(rand()-.52)*660;if(Math.abs(sx)<16)sx+=sx<0?-20:20;if(Math.hypot(sx,sz)<24||Math.hypot(sx,sz-target.z)<19)sx+=sx<0?-24:24;if(region===2&&height(sx,sz)<0)sx=-Math.abs(sx)-25;let radius=.4+rand()*1.8;dummy.position.set(sx,height(sx,sz),sz);dummy.scale.set(radius*1.4,radius*.67,radius);dummy.rotation.set(rand()*.2,rand()*6,rand()*.2);dummy.updateMatrix();stones.setMatrixAt(i,dummy.matrix)}scene.add(stones)
  }
+ // Scenic additions sit away from active approach paths and use the existing terrain.
+ if(id===1){const rz=-180,rx=-80+22*Math.sin(rz*.019);box(0x646665,rx,1.2,rz,65,.38,5,detail);for(let side of [-1,1]){box(0xc5c0aa,rx,2.1,rz+side*2.3,65,.11,.12,detail);for(let j=-28;j<=28;j+=7)box(0x969487,rx+j,1.65,rz+side*2.3,.12,.95,.12,detail)}}
+ if(region===2){const dz=-94;for(let j=0;j<12;j++){const dx=20+j*3;box(0x927d5e,dx,.35,dz,3.05,.22,4.2,detail);if(j%3===0)for(let side of [-1,1])box(0x625947,dx,-.1,dz+side*1.8,.25,1.2,.25,detail)}}
  const baseY=baseGrade+.25,padTop=baseY+.25;mesh(new T.CylinderGeometry(7.5,8,.5,32),0x536360,0,baseY,0);
  let ring=mesh(new T.RingGeometry(6.2,6.55,48),0xf2e6a7,0,baseY+.27,0);ring.rotation.x=-Math.PI/2;
  for(let x of [-1.4,1.4])box(0xfff3d3,x,baseY+.29,0,.65,.05,4.4);box(0xfff3d3,0,baseY+.31,0,2.9,.05,.65);
  box(0xbaad90,-13,3+height(-13,0),0,7,5,9);box(0x5d6c65,-13,5.8+height(-13,0),0,8,.5,10);
  for(let i=0;i<12;i++){const ang=i*Math.PI/6;let lamp=mesh(new T.SphereGeometry(.12,8,6),0xffe4a1,Math.cos(ang)*6.85,padTop+.09,Math.sin(ang)*6.85);lamp.material=new T.MeshBasicMaterial({color:0xffe7a3})}
+ for(let j=0;j<5;j++)box(0xd9c99a,-13,baseGrade+.08,-7-j*2,.16,.04,1.1,detail);
  for(let z of [-2.5,0,2.5])box(0x345360,-9.46,baseGrade+3.7,z,.08,.82,1.1);
  box(0x5d6c65,-9.44,baseGrade+1.4,0,.09,2.25,1.25);
  let gy=boatMission?1.4:roofMission?22.5:height(target.x,target.z);
@@ -182,6 +186,7 @@ export function fly(id,level,air,s,events){
  let waterLoaded=false,drops=0,dropFx=0;const requiredDrops=2;
  const spray=new T.Group();scene.add(spray);if(fireMission){for(let j=0;j<36;j++){const d=mesh(orb,0x8ed9eb,0,0,0,spray);d.scale.set(.12,.35,.12)}spray.visible=false}
  const flames=new T.Group();scene.add(flames);if(fireMission){flames.position.set(target.x,gy,target.z);for(let j=0;j<20;j++){let fx=(rand()-.5)*27,fz=(rand()-.5)*23,fh=1.8+rand()*4;let flame=mesh(new T.ConeGeometry(.9+rand(),fh,7),j%2?0xff9625:0xef451b,fx,fh*.5,fz,flames);flame.material=new T.MeshBasicMaterial({color:j%2?0xff9625:0xef451b});ell(0x55534c,fx,fh+2+rand()*3,fz,1.3,2.3,1.3,flames)}}
+ const smoke=new T.Group();scene.add(smoke);if(fireMission&&cloudTex){for(let j=0;j<22;j++){const m=new T.SpriteMaterial({map:cloudTex,color:0x4b4944,transparent:true,opacity:.45,depthWrite:false});const p=new T.Sprite(m);p.userData={x:(vr()-.5)*24,z:(vr()-.5)*19,phase:vr()};smoke.add(p)}}
  const bucket=new T.Group();craft.add(bucket);if(fireMission){tube(bucket,[0,-.8,0],[0,-2.4,0],.035,black);mesh(new T.CylinderGeometry(.42,.65,.8,12),0xe96c26,0,-2.75,0,bucket);bucket.visible=false}
  function objective(){return fireMission&&!waterLoaded&&!aboard?waterSource:target}
  let rope=box(0x383f38,0,0,0,.055,1,.055,scene);rope.visible=false;craft.rotation.order='YXZ';let rain=null;function applyWeather(){weather=s.weather==='Regional'?level[4]:s.weather;const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:region===2?0xb3d7e0:0xbbd8e4;scene.background.set(sky);scene.fog.color.set(sky);scene.fog.density=weather==='Fog'?.014:weather==='Storm'?.009:.0022;if(rain){scene.remove(rain);rain.geometry.dispose();rain.material.dispose();rain=null;}if(['Rain','Storm','Snow'].includes(weather)){let pts=[];for(let i=0;i<(quality.detail>=2?1000:quality.detail===1?600:300);i++)pts.push((rand()-.5)*80,rand()*45,(rand()-.5)*80);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));rain=new T.Points(g,new T.PointsMaterial({color:0xf1f6f4,size:weather==='Snow'?.17:.09}));scene.add(rain)}applyLighting()}
@@ -321,6 +326,7 @@ export function fly(id,level,air,s,events){
  if(quality.detail){clouds.children.forEach(o=>{o.position.x+=Math.cos(windAngle)*dt*(1+wind);o.position.z+=Math.sin(windAngle)*dt*(1+wind);if(o.position.x>560)o.position.x-=1120;if(o.position.x<-560)o.position.x+=1120;if(o.position.z>560)o.position.z-=1120;if(o.position.z<-560)o.position.z+=1120});if(waterTex){waterTex.offset.x=(clock*.009)%1;waterTex.offset.y=(clock*.016)%1}waveMarks.forEach((o,j)=>{o.scale.y=.02+Math.sin(clock*1.8+j)*.007;o.position.y=-.035+Math.sin(clock*1.5+j)*.015});strobe.visible=clock%1.25<.18;lightning.intensity=weather==='Storm'&&clock%13>12.65&&clock%13<12.79?34000:0}else lightning.intensity=0;
  if(boatMission){wake.visible=quality.detail>=1;wake.position.set(boat.position.x,.025,boat.position.z);wake.rotation.y=boat.rotation.y;wake.children.forEach((o,j)=>{o.scale.setScalar(1+.08*Math.sin(clock*3+j))})}
  wash.visible=quality.detail>=1&&!grounded&&y-touchdownFloor<16;wash.position.set(x,(height(x,z)<0?0:touchdownFloor)+.09,z);washMat.opacity=.23*Math.max(0,1-(y-touchdownFloor)/16);wash.children.forEach((o,j)=>{o.scale.setScalar(1.7+((clock*2.2+j*2)%6))});
+ if(fireMission){smoke.visible=quality.detail>=1&&!aboard;smoke.children.forEach((p,j)=>{const age=(p.userData.phase+clock*.12)%1;p.position.set(target.x+p.userData.x+Math.cos(windAngle)*age*wind*8,gy+2+age*24,target.z+p.userData.z+Math.sin(windAngle)*age*wind*8);p.scale.set(3+age*10,3+age*9,1);p.material.opacity=(1-age)*.48*(1-drops/requiredDrops)})}
  if(quality.shadow){sun.target.position.set(x,Math.max(touchdownFloor,y-25),z);const golden=s.timeOfDay==='Golden hour';sun.position.set(x-45,y+(golden?26:70),z+35);sun.target.updateMatrixWorld()}
  
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
