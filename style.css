@@ -2,3 +2,5 @@
 .emblem svg{width:28px;height:28px}@media(max-width:700px){.hero{background-position:61% 50%}.hero:before{background:linear-gradient(0deg,#102221e8,transparent 83%)}}@media(prefers-reduced-motion:reduce){.mission{transition:none}}
 @media(max-width:700px){.navwrap{padding-top:8px}.airart{background-size:cover!important}}
 .flight-axis{grid-column:1/-1;background:#1e302ce5;border:1px solid #ffffff55;border-radius:8px;padding:4px 10px;color:white;font-size:11px;font-weight:600;display:grid;gap:1px}.flight-axis input{width:100%;min-width:80px;height:28px;margin:0;accent-color:#ed702f;touch-action:none}.flightactions [hidden]{display:none}
+
+.tilt-panel{position:absolute;left:15px;bottom:18px;display:grid;gap:4px;max-width:40%;background:#1e302ce5;padding:8px;color:white;border-radius:8px;font-size:12px}.tilt-panel button{background:#fff;color:#28382f;padding:8px;border-radius:4px}.swapped .tilt-panel{left:auto;right:15px}

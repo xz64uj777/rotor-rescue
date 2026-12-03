@@ -1,4 +1,4 @@
-import {flightControls} from './controls.js';
+import {flightControls} from './controls.js?v=tilt2';
 import * as T from './assets/three.js';
 export function fly(id,level,air,s,events){
  const field=document.querySelector('#flight');field.hidden=false;field.className=s.swapped?'swapped':'';
