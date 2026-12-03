@@ -2,6 +2,33 @@ import { createRotorAudio } from './rotor-audio.js?v=rotor13';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=rotor10';
 import * as T from './assets/three.js';
+function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving){
+ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+ const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
+ const norm=Math.max(1,Math.hypot(dx,dz));
+ const lateral=moving?dx/norm:0, longitudinal=moving?-dz/norm:0;
+ const forward=-(vx*Math.sin(heading)+vz*Math.cos(heading));
+ const coordination=moving?smooth(forward,2.5,7):0;
+ // Cyclic commands an attitude; the bank is not just a cosmetic function of sideslip.
+ const attitudeBlend=1-Math.exp(-dt*4.5);
+ roll+=(-lateral*(28*Math.PI/180)-roll)*attitudeBlend;
+ // With cyclic bank held, retain forward momentum even when the pitch stick is near neutral.
+ // Centering both axes still decelerates to a hover; aft cyclic overrides the hold.
+ const bankHold=coordination*smooth(Math.abs(lateral),.06,.22)*(1-smooth(-longitudinal,.02,.18));
+ const forwardTarget=longitudinal<-.02?longitudinal*speed:Math.max(longitudinal*speed,Math.max(0,forward)*bankHold);
+ const sideTarget=lateral*speed*(1-coordination);
+ pitch+=(-clamp(forwardTarget/speed,-1,1)*(18*Math.PI/180)-pitch)*attitudeBlend;
+ // Coordinated turn: omega = g*tan(bank)/airspeed. Fade out near hover and limit rate.
+ const turn=moving?clamp(9.81*Math.tan(roll)/Math.max(3,forward),-.9,.9)*coordination*dt:0;
+ const ct=Math.cos(turn),st=Math.sin(turn);
+ const nextVx=vx*ct+vz*st,nextVz=-vx*st+vz*ct;
+ heading+=turn-(moving?manualYaw*1.8*dt:0);
+ const ch=Math.cos(heading),sh=Math.sin(heading);
+ const worldX=sideTarget*ch-forwardTarget*sh,worldZ=-sideTarget*sh-forwardTarget*ch;
+ vx=nextVx+(worldX-nextVx)*blend;
+ vz=nextVz+(worldZ-nextVz)*blend;
+ return {vx,vz,heading,roll,pitch,turnRate:dt>0?turn/dt:0};
+}
 export function fly(id,level,air,s,events){
  const field=document.querySelector('#flight');field.hidden=false;field.className=s.swapped?'swapped':'';
  field.innerHTML='<div class="hud"><div><b>'+level[0].toUpperCase()+'</b> <span id="stage"></span></div><div id="instruments"></div><button id="cameraView" aria-label="Change camera view">📷</button><button id="flightSoundToggle"></button><button id="flightOptions" aria-label="Flight options">Options</button><button id="pause" aria-label="Pause flight">Ⅱ</button></div><div class="flighttip"></div><div class="pad">'+[['↑','w'],['←','a'],['↓','s'],['→','d']].map(([n,k])=>'<button aria-label="Move '+({w:'forward',a:'left',s:'back',d:'right'})[k]+'" data-key="'+k+'">'+n+'</button>').join('')+'</div><div class="flightactions">'+[['Lift +','e'],['Descend −','q'],['Winch','r'],['Cargo','c']].map(([n,k])=>'<button data-key="'+k+'" class="'+(k==='r'||k==='c'?'accent':'')+'">'+n+'</button>').join('')+'</div>';
@@ -139,12 +166,10 @@ export function fly(id,level,air,s,events){
  }
  let slowFrames=0;const cameraOffset=new T.Vector3(),cameraAim=new T.Vector3();function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055&&++slowFrames>=8&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.8));slowFrames=0}let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;const floor=Math.hypot(x,z)<=7.5?padTop:height(x,z),alt=y-floor-1.36;
  if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;let moving=!grounded&&!landing&&!hoist,blend=1-Math.exp(-dt*(s.craft===1?4.4:s.craft===2?2.1:3.2)),speed=air[3]/12*(aboard?1-(id%2?260:80)/air[2]*.22:1);
- let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.sensitivity)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.sensitivity)*(s.invertZ?-1:1),norm=Math.max(1,Math.hypot(dx,dz));
- // Manual yaw uses aircraft-relative cyclic input. Auto-heading keeps world-relative input to avoid steering feedback.
- if(s.yaw)craft.rotation.y-=controls.yaw*dt*1.8;
- const heading=craft.rotation.y,cs=Math.cos(heading),sn=Math.sin(heading);
- const worldX=s.yaw?dx*cs+dz*sn:dx,worldZ=s.yaw?-dx*sn+dz*cs:dz;
- vx+=((moving?worldX/norm*speed:0)-vx)*blend;vz+=((moving?worldZ/norm*speed:0)-vz)*blend;let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7;vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
+ let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.sensitivity)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.sensitivity)*(s.invertZ?-1:1);
+ const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,s.yaw?controls.yaw:0,dt,speed,blend,moving);
+ vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;craft.rotation.x=motion.pitch;
+ let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7;vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}if(weather==='Storm'&&moving)vx+=Math.sin(clock)*dt*.7;
  x=T.MathUtils.clamp(x+vx*dt,world.minX,world.maxX);z=T.MathUtils.clamp(z+vz*dt,world.minZ,world.maxZ);y=Math.min(80,y+vy*dt);
  const touchdownFloor=Math.hypot(x,z)<=7.5?padTop:height(x,z);if(!grounded&&y<=touchdownFloor+1.36&&vy<=0){if(vy<-3.5||Math.hypot(vx,vz)>4){finish(false,'Terrain impact. Slow down and descend gently for a controlled touchdown.');return}grounded=true;y=touchdownFloor+1.36;vx=vz=vy=0;if(Math.hypot(x,z)<=7.5){if(aboard){finish(true,'Safe delivery at base. Dispatch has cleared your aircraft for its next flight.');return}msg('Back at base. The pickup is still waiting.')}else msg('Landed away from base. Lift off to continue.')}
@@ -152,9 +177,7 @@ export function fly(id,level,air,s,events){
  if(moving&&blocks.some(b=>Math.abs(x-b.x)<4.1&&Math.abs(z-b.z)<3.7&&y<b.h+1)){finish(false,'Building impact. Climb above the rooftops before crossing the city.');return}
  if(!grounded)fuel-=dt*(1+(aboard?.18:0));if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
  craft.position.set(x,y,z);
- if(!s.yaw&&Math.hypot(vx,vz)>1){let turn=Math.atan2(-vx,-vz)-craft.rotation.y;craft.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*3))}
  const hc=Math.cos(craft.rotation.y),hs=Math.sin(craft.rotation.y);
- craft.rotation.z=-(vx*hc-vz*hs)*.018;craft.rotation.x=(vx*hs+vz*hc)*.016;
  if(hoist){hoist=Math.max(0,hoist-dt);const t=T.MathUtils.smoothstep(1-hoist/2,0,1);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
   payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,anchor.y-harnessHeight-.15,t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
@@ -168,6 +191,6 @@ export function fly(id,level,air,s,events){
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
  instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m  ·  FUEL '+Math.ceil(fuel)+' L';
  tip.textContent=noticeUntil>clock?notice:hoist?'Retrieving payload…':landing?'Landing at base…':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):dist<8?(aboard?'Slow down and gently descend onto the helipad':y-gy>16?'Descend below 16 m to collect':y-gy<3?'Climb above the pickup to collect':(id%2?'Use Cargo (C)':'Use Winch (R)')+' to collect'):dir+'  '+(aboard?'Base helipad':'Pickup beacon')+' · '+Math.round(dist)+' m';
- if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+((x-world.minX)*world.scale)+' '+((z-world.minZ)*world.scale)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:controls.yaw,loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
+ if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+((x-world.minX)*world.scale)+' '+((z-world.minZ)*world.scale)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
  frame(last)
 }
