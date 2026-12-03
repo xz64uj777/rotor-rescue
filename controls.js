@@ -4,19 +4,50 @@ export function flightControls(field, settings, message) {
   const actions = field.querySelector('.flightactions');
   const resetters = [];
   function axis(label, key) {
-    const wrapper = document.createElement('label');
+    const wrapper = document.createElement('div');
     wrapper.className = 'flight-axis axis-' + key;
     wrapper.textContent = label;
-    const slider = document.createElement('input');
-    Object.assign(slider, {type:'range', min:-100, max:100, value:0});
-    slider.setAttribute('aria-label', label);
+    const vertical = key === 'thrust';
+    const slider = document.createElement('div');
+    slider.className = 'axis-track';
+    slider.tabIndex = 0;
+    slider.setAttribute('role','slider');
+    slider.setAttribute('aria-label',label);
+    slider.setAttribute('aria-orientation',vertical?'vertical':'horizontal');
+    slider.setAttribute('aria-valuemin','-100');
+    slider.setAttribute('aria-valuemax','100');
+    const knob = document.createElement('i');
+    slider.append(knob);
     wrapper.append(slider);
     field.append(wrapper);
     field.classList.add('has-' + key);
-    const reset = () => {slider.value = 0; input[key] = 0};
-    slider.oninput = () => {input[key] = Number(slider.value)/100};
-    slider.onpointerdown = e => slider.setPointerCapture(e.pointerId);
-    for (const event of ['pointerup','pointercancel','lostpointercapture','keyup','blur']) slider.addEventListener(event,reset);
+    function set(value) {
+      input[key] = Math.max(-1,Math.min(1,value));
+      slider.setAttribute('aria-valuenow',Math.round(input[key]*100));
+      knob.style[vertical?'top':'left'] = (50+input[key]*(vertical?-40:40))+'%';
+    }
+    let pointer = null;
+    function drag(e) {
+      if(e.pointerId !== pointer)return;
+      const r = slider.getBoundingClientRect();
+      set(vertical ? (.5-(e.clientY-r.top)/r.height)/.4 : ((e.clientX-r.left)/r.width-.5)/.4);
+    }
+    function reset(){pointer=null;set(0)}
+    slider.onpointerdown = e => {
+      if(pointer!==null)return;
+      e.preventDefault();pointer=e.pointerId;slider.setPointerCapture(pointer);drag(e);
+    };
+    slider.onpointermove = drag;
+    slider.onpointerup = slider.onpointercancel = slider.onlostpointercapture = e => {
+      if(e.pointerId===pointer)reset();
+    };
+    slider.onkeydown = e => {
+      if(['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].includes(e.key)){
+        e.stopPropagation();e.preventDefault();set(['ArrowUp','ArrowRight'].includes(e.key)?1:-1);
+      }
+    };
+    slider.onkeyup = slider.onblur = reset;
+    reset();
     resetters.push(reset);
   }
   if (settings.thrust) {
