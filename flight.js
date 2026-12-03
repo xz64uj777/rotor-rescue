@@ -1,4 +1,4 @@
-import {flightControls} from './controls.js?v=hud6';
+import {flightControls} from './controls.js?v=apron7';
 import * as T from './assets/three.js';
 export function fly(id,level,air,s,events){
  const field=document.querySelector('#flight');field.hidden=false;field.className=s.swapped?'swapped':'';
@@ -16,7 +16,14 @@ export function fly(id,level,air,s,events){
  function ell(c,x,y,z,w,h,d,p){let m=mesh(orb,c,x,y,z,p);m.scale.set(w,h,d);return m}
  function tube(p,a,b,r,c){let v=new T.Vector3(...a),w=new T.Vector3(...b),d=w.clone().sub(v);let m=mesh(new T.CylinderGeometry(r,r,d.length(),8),c,0,0,0,p);m.position.copy(v.addScaledVector(d,.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
  let seed=152+id;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
- const target={x:0,z:-72};function height(x,z){let rough=(Math.sin(x*.037+z*.027)*3+Math.cos(z*.065)*1.8+4.8);return id===3?0:id===2&&x>28?-4:rough*Math.min(1,Math.abs(z)/14+Math.abs(x)/14)*(id===2?.5:1)}
+ const target={x:0,z:-72};const baseGrade=id===3?0:id===2?3.3:6.6;
+ // Keep the apron wider than the pad plus a full terrain-grid diagonal.
+ function height(x,z){
+  if(id===3)return 0;
+  const natural=id===2&&x>28?-4:(Math.sin(x*.037+z*.027)*3+Math.cos(z*.065)*1.8+4.8)*(id===2?.5:1);
+  const blend=T.MathUtils.smoothstep(Math.hypot(x,z),15,30);
+  return T.MathUtils.lerp(baseGrade,natural,blend);
+ }
  const terrain=new T.PlaneGeometry(480,480,120,120);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(id===3?0x828b86:id===2&&x>28?0x499ca7:id===2?0xb3a976:id===1?0x69885e:0x929c79).multiplyScalar(.92+rand()*.15);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,flatShading:true})));
  // Irregular rock faces share a single draw call across the mountain range.
  const ridgePositions=[],ridgeColors=[];
@@ -42,7 +49,7 @@ export function fly(id,level,air,s,events){
   const count=id===0?220:80,stones=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),mat(id===2?0xa89e84:0x8c918a),count);
   for(let i=0;i<count;i++){let sx=(rand()-.5)*230,sz=(rand()-.52)*220;if(Math.abs(sx)<11)sx+=sx<0?-13:13;let radius=.4+rand()*1.8;dummy.position.set(sx,height(sx,sz),sz);dummy.scale.set(radius*1.4,radius*.67,radius);dummy.rotation.set(rand()*.2,rand()*6,rand()*.2);dummy.updateMatrix();stones.setMatrixAt(i,dummy.matrix)}scene.add(stones)
  }
- const baseY=height(0,0)+.3;mesh(new T.CylinderGeometry(7.5,8,.5,32),0x536360,0,baseY,0);
+ const baseY=baseGrade+.25,padTop=baseY+.25;mesh(new T.CylinderGeometry(7.5,8,.5,32),0x536360,0,baseY,0);
  let ring=mesh(new T.RingGeometry(6.2,6.55,48),0xf2e6a7,0,baseY+.27,0);ring.rotation.x=-Math.PI/2;
  for(let x of [-1.4,1.4])box(0xfff3d3,x,baseY+.29,0,.65,.05,4.4);box(0xfff3d3,0,baseY+.31,0,2.9,.05,.65);
  box(0xbaad90,-13,3+height(-13,0),0,7,5,9);box(0x5d6c65,-13,5.8+height(-13,0),0,8,.5,10);
@@ -54,7 +61,7 @@ export function fly(id,level,air,s,events){
  const rotors=[];function rotor(x,y,z,r){let group=new T.Group();craft.add(group);group.position.set(x,y,z);for(let a=0;a<2;a++){let b=box(black,0,0,0,r*2,.045,.15,group);b.rotation.y=a*Math.PI/2}rotors.push(group)}
  if(s.craft===1){for(let x of [-1,1])for(let z of [-1,1]){tube(craft,[0,.2,0],[x*2.3,.65,z*1.8],.16,orange);rotor(x*2.3,.85,z*1.8,1.65)}}else{tube(craft,[0,.03,1],[0,.58,5.1],.27,orange);box(orange,0,1.03,4.85,.17,1.3,.8,craft);box(ivory,0,.54,3.7,2.3,.12,.52,craft);tube(craft,[0,.9,0],[0,1.52,0],.12,black);rotor(0,1.55,0,s.craft===2?4.9:4.35);let tail=box(black,.18,.95,5,.09,1.9,.13,craft);tail.rotation.x=.7}
  let rope=box(0x383f38,0,-1,0,.045,1,.045,craft);rope.visible=false;let rain=null;if(['Rain','Storm','Snow'].includes(weather)){let pts=[];for(let i=0;i<450;i++)pts.push((rand()-.5)*80,rand()*45,(rand()-.5)*80);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));rain=new T.Points(g,new T.PointsMaterial({color:0xf1f6f4,size:weather==='Snow'?.17:.09}));scene.add(rain)}
- let x=0,z=0,y=baseY+1.7,vx=0,vz=0,vy=0,fuel=air[1]+s.upgrade*20,grounded=true,aboard=false,hoist=0,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=air[1]+s.upgrade*20,grounded=true,aboard=false,hoist=0,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
  const keys=new Set(),tip=field.querySelector('.flighttip'),instruments=field.querySelector('#instruments');let audio,osc,gain;
  function syncAudio(){
   if(!s.audio||paused){if(audio?.state==='running')audio.suspend().catch(()=>{});return}
@@ -89,7 +96,7 @@ export function fly(id,level,air,s,events){
  field.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);action(k)};b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>keys.delete(k)});
  function size(){renderer.setSize(field.clientWidth,field.clientHeight,false);camera.aspect=field.clientWidth/field.clientHeight;camera.updateProjectionMatrix()}size();window.addEventListener('resize',size);
  const shadow=mesh(new T.CircleGeometry(1,28),0x536354,0,.1,0);shadow.rotation.x=-Math.PI/2;
- let slowFrames=0;const look=new T.Vector3();camera.position.set(9,12,17);function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055&&++slowFrames>=8&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.8));slowFrames=0}let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;const floor=height(x,z)+(Math.hypot(x,z)<7.5?.56:0),alt=y-floor-1.36;
+ let slowFrames=0;const look=new T.Vector3();camera.position.set(9,baseGrade+12,17);function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055&&++slowFrames>=8&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.8));slowFrames=0}let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;const floor=Math.hypot(x,z)<=7.5?padTop:height(x,z),alt=y-floor-1.36;
  if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;let moving=!grounded&&!landing&&!hoist,blend=1-Math.exp(-dt*(s.craft===1?4.4:s.craft===2?2.1:3.2)),speed=air[3]/12*(aboard?1-(id%2?260:80)/air[2]*.22:1);
  let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.sensitivity)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.sensitivity)*(s.invertZ?-1:1),norm=Math.max(1,Math.hypot(dx,dz));
  vx+=((moving?dx/norm*speed:0)-vx)*blend;vz+=((moving?dz/norm*speed:0)-vz)*blend;let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7;vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
