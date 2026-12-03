@@ -1,7 +1,7 @@
 import { createRotorAudio } from './rotor-audio.js?v=rotor13';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=rotor15';
-import * as T from './assets/three.js';
+import {selectEngine} from './engine.js?v=rotor19';
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
@@ -29,14 +29,16 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  vz=nextVz+(worldZ-nextVz)*blend;
  return {vx,vz,heading,roll,pitch,turnRate:dt>0?turn/dt:0};
 }
-export function fly(id,level,air,s,events){
+export async function fly(id,level,air,s,events,forceClassic=false){
  const region=['mountain','forest','coast','city'].indexOf(level[3]);
  const field=document.querySelector('#flight');field.hidden=false;field.className=s.swapped?'swapped':'';
  field.innerHTML='<div class="hud"><div><b>'+level[0].toUpperCase()+'</b> <span id="stage"></span></div><div id="instruments"></div><button id="cameraView" aria-label="Change camera view">📷</button><button id="flightSoundToggle"></button><button id="flightOptions" aria-label="Flight options">Options</button><button id="pause" aria-label="Pause flight">Ⅱ</button></div><div class="flighttip"></div><div class="pad">'+[['↑','w'],['←','a'],['↓','s'],['→','d']].map(([n,k])=>'<button aria-label="Move '+({w:'forward',a:'left',s:'back',d:'right'})[k]+'" data-key="'+k+'">'+n+'</button>').join('')+'</div><div class="flightactions">'+[['Lift +','e'],['Descend −','q'],['Winch','r'],['Cargo','c']].map(([n,k])=>'<button data-key="'+k+'" class="'+(k==='r'||k==='c'?'accent':'')+'">'+n+'</button>').join('')+'</div>';
- let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch{field.innerHTML='<div class="modalback"><section class="modal" style="color:#253029"><h2>3D graphics unavailable</h2><p class="copy">Open this game in a browser with WebGL enabled to fly.</p><button class="secondary">Operations deck</button></section></div>';field.querySelector('button').onclick=()=>{field.hidden=true;field.innerHTML=''};return}
+ const loading=document.createElement('div');loading.style.cssText='position:absolute;inset:0;display:grid;place-items:center;background:#15232a;color:white;z-index:100;font:600 16px system-ui';loading.textContent='Starting flight graphics…';field.append(loading);
+ let engine;try{engine=await selectEngine(forceClassic?'Classic WebGL':s.engine||'Auto')}catch{field.innerHTML='<div class="modalback"><section class="modal" style="color:#253029"><h2>3D graphics unavailable</h2><p class="copy">Open this game in a browser with WebGL enabled to fly.</p><button class="secondary">Operations deck</button></section></div>';field.querySelector('button').onclick=()=>{field.hidden=true;field.innerHTML=''};return}
+ loading.remove();const {T,renderer}=engine;
  const qualityLevels={Low:{pixel:.8,shadow:0,detail:0},Medium:{pixel:1.15,shadow:0,detail:1},High:{pixel:1.65,shadow:1024,detail:2},Ultra:{pixel:2,shadow:2048,detail:3}};
  let quality=qualityLevels[s.graphics]||qualityLevels.High;
- renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));renderer.shadowMap.type=T.PCFSoftShadowMap;field.prepend(renderer.domElement);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));if(renderer.shadowMap)renderer.shadowMap.type=engine.modern?T.PCFShadowMap:T.PCFSoftShadowMap;field.prepend(renderer.domElement);
  if(T.ACESFilmicToneMapping!==undefined){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;}
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,1800);let weather=s.weather==='Regional'?level[4]:s.weather;
  const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:region===2?0xb3d7e0:0xbbd8e4;
@@ -46,7 +48,7 @@ export function fly(id,level,air,s,events){
  const detail=new T.Group(),ultraDetail=new T.Group();scene.add(detail,ultraDetail);
  let visualSeed=291+id*113;function vr(){visualSeed=(Math.imul(visualSeed,1664525)+1013904223)>>>0;return visualSeed/4294967296}
  const textures=[];
- function canvasTexture(w,h,paint){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');if(!ctx)return null;paint(ctx,w,h);const tex=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());textures.push(tex);return tex}
+ function canvasTexture(w,h,paint){const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');if(!ctx)return null;paint(ctx,w,h);const tex=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,(renderer.capabilities?.getMaxAnisotropy?.()??renderer.getMaxAnisotropy?.()??1));textures.push(tex);return tex}
  const groundTex=canvasTexture(256,256,(g,w,h)=>{g.fillStyle='#bdbdbd';g.fillRect(0,0,w,h);for(let i=0;i<11000;i++){const shade=Math.round(120+vr()*105);g.fillStyle='rgb('+shade+','+shade+','+shade+')';g.fillRect(vr()*w,vr()*h,1+vr()*3,1+vr()*3)}for(let i=0;i<260;i++){g.strokeStyle='rgba(45,48,39,.13)';g.beginPath();const x=vr()*w,y=vr()*h;g.moveTo(x,y);g.lineTo(x+(vr()-.5)*8,y+vr()*8);g.stroke()}});
  if(groundTex){groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(105,105)}
  const waterTex=canvasTexture(256,256,(g,w,h)=>{g.fillStyle='#9aaeb5';g.fillRect(0,0,w,h);for(let i=0;i<450;i++){g.strokeStyle=i%4===0?'rgba(241,255,255,.4)':'rgba(33,83,100,.2)';g.lineWidth=.5+vr()*1.8;const x=vr()*w,y=vr()*h;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+7,y-3,x+15+vr()*16,y);g.stroke()}});
@@ -235,9 +237,12 @@ export function fly(id,level,air,s,events){
  mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴';if(!mapBody.hidden)updateMap()};
  if(fireMission)beacon.position.set(waterSource.x,0,waterSource.z);
  updateMap();
- const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1]];
+ const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1],['Cockpit',0,0,1],['Wide chase',0,10,28]];
+ const cockpit=document.createElement('div');cockpit.style.cssText='display:none;position:absolute;inset:0;pointer-events:none;z-index:1';
+ cockpit.innerHTML='<svg viewBox="0 0 1000 600" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 0H1000V48L835 35 800 385 1000 465V600H0V465L200 385 165 35 0 48Z" fill="#1e292e" fill-opacity=".91"/><path d="M200 385Q500 460 800 385L1000 465V600H0V465Z" fill="#273238"/><path d="M165 35L200 385M835 35L800 385M500 0V64" stroke="#48565c" stroke-width="9"/><path d="M447 293H479L500 306 521 293H553M500 278V290" fill="none" stroke="#a3e8d5" stroke-width="2" opacity=".85"/><g fill="#142228" stroke="#64767a" stroke-width="2"><rect x="285" y="445" width="205" height="85" rx="7"/><rect x="510" y="445" width="205" height="85" rx="7"/></g><g fill="#afe7cf" font-family="monospace" font-size="20" text-anchor="middle"><text x="388" y="470" id="cockpitSpeed">SPD 0</text><text x="388" y="498" id="cockpitAlt">ALT 0</text><text x="612" y="470" id="cockpitHeading">HDG 000</text><text x="612" y="498" id="cockpitFuel">FUEL 0</text></g></svg>';field.append(cockpit);
+ const pilotEye=new T.Vector3(),pilotAim=new T.Vector3();let cameraFresh=true;
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
- function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null}
+ function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null;cameraFresh=true;cockpit.style.display=views[viewIndex][0]==='Cockpit'?'block':'none'}
  field.querySelector('#cameraView').onclick=()=>{viewIndex=(viewIndex+1)%views.length;resetView();msg(views[viewIndex][0]+' view')};
  const canvas=renderer.domElement,points=new Map();
  canvas.style.touchAction='none';
@@ -254,7 +259,7 @@ export function fly(id,level,air,s,events){
  field.addEventListener('pointerdown',syncAudio,true);
  function msg(t){notice=t;noticeUntil=clock+2.4}
  const calibration={};let controls=flightControls(field,s,msg,calibration);let controlConfig=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');
- function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
+ function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();renderer.dispose();renderer.forceContextLoss?.();field.innerHTML='';field.hidden=true}
  function finish(ok,reason){stop();events.finish(ok,reason)}
  function pause(options=false){if(paused||ended)return;paused=true;keys.clear();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(s.tiltCalibrationRequested){delete s.tiltCalibrationRequested;controls.calibrate()}const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},stop)}
  function blur(){keys.clear();pause()}function visibility(){if(document.hidden)blur()}
@@ -318,10 +323,12 @@ export function fly(id,level,air,s,events){
   hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
   if(!hoist){aboard=true;payload.visible=rope.visible=truckMission;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}
  }if(aboard&&truckMission){if(Math.hypot(x,z)>10&&y-height(x,z)<6){finish(false,'Sling load struck the ground. Keep at least 6 m of clearance until reaching base.');return}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);payload.position.set(anchor.x,Math.max(height(x,z),anchor.y-5.5),anchor.z);hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize())}rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
- const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);
- cameraOffset.set(Math.sin(azimuth)*horizontal,radius*Math.sin(elevation),Math.cos(azimuth)*horizontal);
- camera.position.copy(craft.position).add(cameraOffset);camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.6);
- cameraAim.set(x,y+.65,z);camera.lookAt(cameraAim);
+ const inCockpit=views[viewIndex][0]==='Cockpit';
+ if(inCockpit){const nose=s.craft===3?-4.6:s.craft===2?-2.55:s.craft===1?-1.85:-2.4;craft.updateMatrixWorld(true);pilotEye.set(0,.57,nose);craft.localToWorld(pilotEye);pilotAim.set(Math.sin(orbitYaw)*-35,.57+orbitPitch*22,nose-35*Math.cos(orbitYaw));craft.localToWorld(pilotAim);camera.position.copy(pilotEye);camera.up.set(Math.sin(craft.rotation.z),Math.cos(craft.rotation.z),0);camera.lookAt(pilotAim);cockpit.querySelector('#cockpitSpeed').textContent='SPD '+Math.round(Math.hypot(vx,vz)*3.6)+' km/h';cockpit.querySelector('#cockpitAlt').textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m';cockpit.querySelector('#cockpitHeading').textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';cockpit.querySelector('#cockpitFuel').textContent='FUEL '+Math.ceil(fuel)+' L';}
+ else{const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);
+ cameraOffset.set(Math.sin(azimuth)*horizontal,radius*Math.sin(elevation),Math.cos(azimuth)*horizontal).add(craft.position);
+ if(cameraFresh)camera.position.copy(cameraOffset);else camera.position.lerp(cameraOffset,1-Math.exp(-dt*11));camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.6);
+ cameraAim.set(x,y+.65,z);camera.up.set(0,1,0);camera.lookAt(cameraAim)}cameraFresh=false;
  if(rain){rain.position.set(x,y-10,z);let p=rain.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3]+=Math.cos(windAngle)*gust*dt*2;p.array[i*3+2]+=Math.sin(windAngle)*gust*dt*2;if(p.array[i*3]>40)p.array[i*3]-=80;if(p.array[i*3]<-40)p.array[i*3]+=80;if(p.array[i*3+2]>40)p.array[i*3+2]-=80;if(p.array[i*3+2]<-40)p.array[i*3+2]+=80;p.array[i*3+1]-=dt*(weather==='Snow'?2:15);if(p.array[i*3+1]<0)p.array[i*3+1]+=45}p.needsUpdate=true}
  if(quality.detail){clouds.children.forEach(o=>{o.position.x+=Math.cos(windAngle)*dt*(1+wind);o.position.z+=Math.sin(windAngle)*dt*(1+wind);if(o.position.x>560)o.position.x-=1120;if(o.position.x<-560)o.position.x+=1120;if(o.position.z>560)o.position.z-=1120;if(o.position.z<-560)o.position.z+=1120});if(waterTex){waterTex.offset.x=(clock*.009)%1;waterTex.offset.y=(clock*.016)%1}waveMarks.forEach((o,j)=>{o.scale.y=.02+Math.sin(clock*1.8+j)*.007;o.position.y=-.035+Math.sin(clock*1.5+j)*.015});strobe.visible=clock%1.25<.18;lightning.intensity=weather==='Storm'&&clock%13>12.65&&clock%13<12.79?34000:0}else lightning.intensity=0;
  if(boatMission){wake.visible=quality.detail>=1;wake.position.set(boat.position.x,.025,boat.position.z);wake.rotation.y=boat.rotation.y;wake.children.forEach((o,j)=>{o.scale.setScalar(1+.08*Math.sin(clock*3+j))})}
@@ -334,6 +341,9 @@ export function fly(id,level,air,s,events){
  instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m · FUEL '+Math.ceil(fuel)+' L · WIND FROM '+windFrom+' '+(Math.round(bearing)%360)+'° '+windArrow+' '+Math.round(gust*7)+' km/h';
  tip.textContent=noticeUntil>clock?notice:hoist?'Hoisting '+loadKg+' kg · maintain clearance':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):aboard?(dist<8?'Slow down and gently descend onto the helipad':dir+' Base helipad · '+Math.round(dist)+' m'):fireMission?(waterLoaded?'Fire '+drops+'/'+requiredDrops+' · '+dir+' '+Math.round(dist)+' m · Drop water at 8–24 m':'Lake · '+dir+' '+Math.round(dist)+' m · Fill bucket at 3–16 m'):dist<pickupRadius?(y-gy>16?'Descend below 16 m above target':y-gy<3?'Climb above the target':(cargoMission?'Use Cargo (C)':'Use Winch (R)')+' · '+loadKg+' kg'):dir+' '+(boatMission?'Moving rescue boat':roofMission?'Rooftop pickup':truckMission?'Utility vehicle':'Pickup beacon')+' · '+Math.round(dist)+' m';
  field.querySelector('#stage').textContent=fireMission?' · WATER DROPS '+drops+'/'+requiredDrops:aboard?' · RETURN':hoist?' · HOISTING':' · OUTBOUND';
- if(!mapBody.hidden)updateMap();audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
+ if(!mapBody.hidden)updateMap();audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});try{renderer.render(scene,camera)}catch(error){if(engine.modern&&clock<2){stop();fly(id,level,air,s,events,true).catch(e=>events.finish(false,'Classic graphics could not start: '+e.message));}else{finish(false,'Graphics error. Select Classic WebGL in Settings and retry. '+(error?.message||''));}}}
+ field.querySelector('#cameraView').title='Camera · '+engine.label;
+ const engineBadge=document.createElement('small');engineBadge.textContent=engine.label;engineBadge.style.cssText='display:block;font-size:10px;opacity:.8';field.querySelector('.hud>div').append(engineBadge);
+ if(engine.reason)msg('Graphics fallback: '+engine.label);
  frame(last)
 }
