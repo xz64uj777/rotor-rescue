@@ -120,7 +120,34 @@ export function fly(id,level,air,s,events){
  }
  speaker.onclick=()=>{s.audio=!s.audio;events.save();syncAudio()};
  const winch=field.querySelector(id%2?'[data-key=c]':'[data-key=r]');field.querySelector(id%2?'[data-key=r]':'[data-key=c]').remove();winch.classList.add('winch-control');field.append(winch);
- const map=document.createElement('div');map.className='flightmap';map.innerHTML='<button type="button" aria-expanded="false" aria-controls="flightMapBody">Map ▾</button><div id="flightMapBody" hidden><svg viewBox="0 0 240 255" role="img" aria-label="Flight map showing base, pickup and aircraft"><rect width="240" height="255" fill="#253a33"/><g id="mapTerrain"></g><path d="M120 165V105" stroke="#f3e2b4" stroke-dasharray="4 5" opacity=".6"/><circle cx="120" cy="165" r="8" fill="#e9dfab" stroke="#fff"/><text x="120" y="168" text-anchor="middle" font-size="9" fill="#21332b">H</text><text x="132" y="169" font-size="10" fill="white">Base</text><g id="mapPickup"><circle cx="120" cy="105" r="6" fill="#ff8c39"/><text x="130" y="108" font-size="10" fill="white">Pickup</text></g><path id="mapAircraft" d="M0 -8L6 6 0 3 -6 6Z" fill="#8fe9ff" stroke="#10222b" stroke-width="1.4"/><text x="8" y="15" fill="white" font-size="10">N ↑</text></svg><small>▲ Aircraft · H Base · ● Pickup</small></div>';field.append(map);const mapBody=map.querySelector('#flightMapBody'),mapButton=map.querySelector('button'),mapAircraft=map.querySelector('#mapAircraft'),mapPickup=map.querySelector('#mapPickup');mapPickup.setAttribute('transform','translate('+(target.x*world.scale)+' '+((target.z+150)*world.scale)+')');map.querySelector('path[stroke-dasharray]').setAttribute('d','M120 165 L'+((target.x-world.minX)*world.scale)+' '+((target.z-world.minZ)*world.scale));let terrainMarkup='';for(let mz=-165;mz<90;mz+=10){for(let mx=-120;mx<120;mx+=10){const wx=world.minX+(mx+125)/world.scale,wz=world.minZ+(mz+170)/world.scale,h=height(wx,wz),light=Math.round(Math.max(19,Math.min(53,24+h*1.1))),tint=region===2&&h<0?'hsl(190 35% 37%)':region===3?'hsl(145 7% 39%)':'hsl(125 18% '+light+'%)';terrainMarkup+='<rect x="'+(mx+120)+'" y="'+(mz+165)+'" width="10" height="10" fill="'+tint+'"/>'}}map.querySelector('#mapTerrain').innerHTML=terrainMarkup;mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴'};
+ const map=document.createElement('div');map.className='flightmap';map.innerHTML='<button type="button" aria-expanded="false" aria-controls="flightMapBody">Map ▾</button><div id="flightMapBody" hidden><svg viewBox="0 0 240 255" style="width:100%;height:auto;aspect-ratio:240 / 255;stroke:none" role="img" aria-label="Flight map showing base, pickup and aircraft"><rect width="240" height="255" fill="#253a33"/><g id="mapTerrain"></g><path d="M120 165V105" stroke="#f3e2b4" stroke-dasharray="4 5" opacity=".6"/><circle cx="120" cy="165" r="8" fill="#e9dfab" stroke="#fff"/><text x="120" y="168" text-anchor="middle" font-size="9" fill="#21332b">H</text><text x="132" y="169" font-size="10" fill="white">Base</text><g id="mapPickup"><circle cx="120" cy="105" r="6" fill="#ff8c39"/><text x="130" y="108" font-size="10" fill="white">Pickup</text></g><path id="mapAircraft" d="M0 -8L6 6 0 3 -6 6Z" fill="#8fe9ff" stroke="#10222b" stroke-width="1.4"/><text x="8" y="15" fill="white" font-size="10">N ↑</text></svg><small>▲ Aircraft · H Base · ● Pickup</small></div>';field.append(map);const mapBody=map.querySelector('#flightMapBody'),mapButton=map.querySelector('button'),mapAircraft=map.querySelector('#mapAircraft'),mapPickup=map.querySelector('#mapPickup');const mapScale=Math.min(220/(world.maxX-world.minX),235/(world.maxZ-world.minZ));
+ const mapX=wx=>10+(wx-world.minX)*mapScale,mapZ=wz=>10+(wz-world.minZ)*mapScale;
+ const baseMX=mapX(0),baseMZ=mapZ(0);
+ const pickupMX=mapX(target.x),pickupMZ=mapZ(target.z);
+ mapPickup.setAttribute('transform','translate('+(pickupMX-120)+' '+(pickupMZ-105)+')');
+ const mapSvg=map.querySelector('svg');
+ const baseCircle=mapSvg.querySelector('circle');
+ baseCircle.setAttribute('cx',baseMX);baseCircle.setAttribute('cy',baseMZ);
+ const baseTexts=mapSvg.querySelectorAll('text');
+ baseTexts[0].setAttribute('x',baseMX);baseTexts[0].setAttribute('y',baseMZ+3);
+ baseTexts[1].setAttribute('x',baseMX+12);baseTexts[1].setAttribute('y',baseMZ+4);
+ const mapRoute=map.querySelector('path[stroke-dasharray]');
+ let terrainMarkup='';
+ for(let mz=0;mz<255;mz+=10){for(let mx=0;mx<240;mx+=10){
+  const wx=world.minX+(mx+5-10)/mapScale,wz=world.minZ+(mz+5-10)/mapScale;
+  const h=height(wx,wz),light=Math.round(Math.max(19,Math.min(53,24+h*1.1)));
+  const tint=region===2&&h<0?'hsl(190 35% 37%)':region===3?'hsl(145 7% 39%)':'hsl(125 18% '+light+'%)';
+  terrainMarkup+='<rect x="'+mx+'" y="'+mz+'" width="10" height="10" fill="'+tint+'"/>';
+ }}
+ map.querySelector('#mapTerrain').innerHTML=terrainMarkup;
+ function updateMap(){
+  const mx=mapX(x),mz=mapZ(z);
+  mapAircraft.setAttribute('transform','translate('+mx+' '+mz+') rotate('+(-craft.rotation.y*180/Math.PI)+')');
+  mapPickup.style.opacity=aboard?'.25':'1';
+  mapRoute.setAttribute('d','M'+mx+' '+mz+' L'+(aboard?baseMX:pickupMX)+' '+(aboard?baseMZ:pickupMZ));
+ }
+ mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴';if(!mapBody.hidden)updateMap()};
+ updateMap();
  const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1]];
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
  function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null}
@@ -196,6 +223,6 @@ export function fly(id,level,air,s,events){
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
  instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m  ·  FUEL '+Math.ceil(fuel)+' L · WIND '+Math.round(gust*7)+' km/h';
  tip.textContent=noticeUntil>clock?notice:hoist?'Winching · maintain a steady hover':landing?'Landing at base…':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):dist<(aboard?8:pickupRadius)?(aboard?'Slow down and gently descend onto the helipad':y-gy>16?'Descend below 16 m to collect':y-gy<3?'Climb above the pickup to collect':(id%2?'Use Cargo (C)':'Use Winch (R)')+' to collect'):dir+'  '+(aboard?'Base helipad':'Pickup beacon')+' · '+Math.round(dist)+' m';
- if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+((x-world.minX)*world.scale)+' '+((z-world.minZ)*world.scale)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
+ if(!mapBody.hidden)updateMap();audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
  frame(last)
 }
