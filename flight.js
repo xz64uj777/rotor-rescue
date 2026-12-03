@@ -1,6 +1,6 @@
 import { createRotorAudio } from './rotor-audio.js?v=rotor13';
 import {showSpeaker} from './speaker.js';
-import {flightControls} from './controls.js?v=tiltlock1';
+import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -217,7 +217,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const wash=new T.Group();scene.add(wash);const washMat=new T.MeshBasicMaterial({color:0xe5eff0,transparent:true,opacity:.25,depthWrite:false,side:T.DoubleSide});for(let j=0;j<3;j++){const w=new T.Mesh(new T.RingGeometry(.91,1,48),washMat);w.rotation.x=-Math.PI/2;wash.add(w)}
  // The hoist cable lives in world space so it hangs independently of aircraft attitude.
  const hoistMount=new T.Vector3(0,-.85,0),anchor=new T.Vector3(),hook=new T.Vector3(),cableDelta=new T.Vector3(),upAxis=new T.Vector3(0,1,0),pickupStart=new T.Vector3();
- const harnessHeight=truckMission?1.9:cargoMission?1.48:1.42;let slingLength=0,slingX=0,slingZ=0,slingLifted=false;
+ const harnessHeight=truckMission?1.9:cargoMission?1.48:1.42;let slingLength=0,slingX=0,slingZ=0,swingVx=0,swingVz=0,slingLifted=false;
  let waterLoaded=false,drops=0,dropFx=0;const requiredDrops=2;
  const spray=new T.Group();scene.add(spray);if(fireMission){for(let j=0;j<36;j++){const d=mesh(orb,0x8ed9eb,0,0,0,spray);d.scale.set(.12,.35,.12)}spray.visible=false}
  const flames=new T.Group();scene.add(flames);if(fireMission){flames.position.set(target.x,gy,target.z);for(let j=0;j<20;j++){let fx=(rand()-.5)*27,fz=(rand()-.5)*23,fh=1.8+rand()*4;let flame=mesh(new T.ConeGeometry(.9+rand(),fh,7),j%2?0xff9625:0xef451b,fx,fh*.5,fz,flames);flame.material=new T.MeshBasicMaterial({color:j%2?0xff9625:0xef451b});ell(0x55534c,fx,fh+2+rand()*3,fz,1.3,2.3,1.3,flames)}}
@@ -344,11 +344,15 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(dropFx>0){dropFx=Math.max(0,dropFx-dt);const t=1-dropFx/1.35;spray.visible=dropFx>0;spray.children.forEach((m,j)=>{const angle=j*2.399,r=(.3+(j%7)*.22)*t*5;m.position.set(Math.cos(angle)*r,-t*(5+j%9),Math.sin(angle)*r)})}
  if(fireMission&&!aboard)flames.children.forEach((m,j)=>{if(j%2===0)m.scale.y=.85+.24*Math.sin(clock*4+j)});
  const floor=Math.hypot(x,z)<=7.5?padTop:height(x,z),alt=y-floor-1.36;
- if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;let moving=!grounded&&!landing,blend=1-Math.exp(-dt*(s.craft===1?4.4:s.craft>=2?2.1:3.2)),speed=air[3]/12*(1-Math.min(.4,((aboard&&!fireMission)||hoist||waterLoaded||carried?Math.max(1,carried+(hoist?1:0))*loadKg/air[2]*.25:0)));
- let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.sensitivity)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.sensitivity)*(s.invertZ?-1:1);
- const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,s.yaw?controls.yaw:0,dt,speed,blend,moving);
+ if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;const moving=!grounded&&!landing;
+ const loadFraction=(aboard||waterLoaded||carried)?Math.min(1,Math.max(1,carried)*loadKg/air[2]):0;
+ const response=(s.craft===1?4.4:s.craft>=2?2.1:3.2)/(1+.85*loadFraction);
+ const blend=1-Math.exp(-dt*response),speed=air[3]/12*(1-.25*loadFraction);
+ const previousVx=vx,previousVz=vz;
+ let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.rollGain)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.pitchGain)*(s.invertZ?-1:1);
+ const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,s.yaw?controls.yaw*s.yawGain:0,dt,speed,blend,moving);
  vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;craft.rotation.x=motion.pitch;
- let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7;vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
+ let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*loadFraction);vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65})[weather]??.12;
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
  const wind=windStrength*(id>=4?1.5:1),windAngle=id*.93+.7;
@@ -378,7 +382,14 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(!hoist){winchHook.visible=false;if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg('Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.')}else{aboard=true;beacon.visible=true;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}
  }if(aboard&&truckMission){
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
- const damp=slingLifted?1-Math.exp(-dt*2.4):0;slingX+=(Math.max(-slingLength*.35,Math.min(slingLength*.35,-vx*.18))-slingX)*damp;slingZ+=(Math.max(-slingLength*.35,Math.min(slingLength*.35,-vz*.18))-slingZ)*damp;
+ if(slingLifted && dt>0){
+  const stiffness=9.81/Math.max(1,slingLength),drag=Math.exp(-1.35*dt);
+  swingVx=(swingVx-stiffness*slingX*dt-(vx-previousVx))*drag;
+  swingVz=(swingVz-stiffness*slingZ*dt-(vz-previousVz))*drag;
+  slingX+=swingVx*dt;slingZ+=swingVz*dt;
+  const limit=slingLength*.55,offset=Math.hypot(slingX,slingZ);
+  if(offset>limit){slingX*=limit/offset;slingZ*=limit/offset;const outward=Math.max(0,(swingVx*slingX+swingVz*slingZ)/limit);swingVx-=outward*slingX/limit;swingVz-=outward*slingZ/limit}
+ }
  const lx=anchor.x+slingX,lz=anchor.z+slingZ,vertical=Math.sqrt(Math.max(0,slingLength*slingLength-slingX*slingX-slingZ*slingZ)),ly=anchor.y-vertical-harnessHeight;
  const loadFloor=Math.hypot(lx,lz)<=7.5?padTop:height(lx,lz);
  if(ly>loadFloor+.35)slingLifted=true;

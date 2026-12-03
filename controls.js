@@ -87,8 +87,8 @@ export function flightControls(field, settings, message, calibration = {}) {
     const forward=[n[1]*right[2]-n[2]*right[1],n[2]*right[0]-n[0]*right[2],n[0]*right[1]-n[1]*right[0]];
     const side=Math.asin(Math.max(-1,Math.min(1,dot(v,right))))/rad;
     const pitch=Math.asin(Math.max(-1,Math.min(1,dot(v,forward))))/rad;
-    const axisValue=v=>Math.sign(v)*Math.min(1,Math.max(0,Math.abs(v)-1.3)*(settings.sensitivity || 1)/20);
-    const x=axisValue(side),z=axisValue(pitch);
+    const axisValue=(v,gain)=>Math.sign(v)*Math.min(1,Math.max(0,Math.abs(v)-(settings.deadzone??1.3))*(gain??settings.sensitivity??1)/20);
+    const x=axisValue(side,settings.rollGain),z=axisValue(pitch,settings.pitchGain);
     const now=performance.now(),alpha=filtered?1-Math.exp(-Math.max(1,now-lastSample)/65):1;
     input.x+=(x-input.x)*alpha;input.z+=(z-input.z)*alpha;
     lastSample=now;filtered=true;
