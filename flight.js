@@ -1,6 +1,6 @@
 import { createRotorAudio } from './rotor-audio.js?v=rotor13';
 import {showSpeaker} from './speaker.js';
-import {flightControls} from './controls.js?v=rotor15';
+import {flightControls} from './controls.js?v=tiltlock1';
 import {selectEngine} from './engine.js?v=rotor19';
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));

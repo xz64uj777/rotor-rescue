@@ -1,4 +1,4 @@
-// Keep the neutral grip fixed until explicit calibration or screen rotation.
+// Keep the neutral grip fixed until explicit calibration.
 export function flightControls(field, settings, message, calibration = {}) {
   const input = {x: 0, z: 0, thrust: 0, yaw: 0};
   const actions = field.querySelector('.flightactions');
@@ -63,14 +63,19 @@ export function flightControls(field, settings, message, calibration = {}) {
     pad.style.display='none'; clearTimeout(sensorTimer);
     const rad=Math.PI/180,b=e.beta*rad,g=e.gamma*rad;
     // Gravity vector in device coordinates; avoids Euler angle wrap and cross-axis drift.
-    const v=[Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)];
-    if (!calibration.neutral || calibration.angle!==angle) {
+    const sideGravity=Math.cos(b)*Math.sin(g), pitchGravity=Math.sin(b);
+    // Express both the grip and live gravity in screen axes before comparing them.
+    const v=[sideGravity*Math.cos(angle)+pitchGravity*Math.sin(angle),
+      pitchGravity*Math.cos(angle)-sideGravity*Math.sin(angle),Math.cos(b)*Math.cos(g)];
+    if (!calibration.neutral) {
       if(sampleAngle!==angle){samples=[];sampleAngle=angle}
+      // Take a neutral reading only from a steady grip, never from a moving average in flight.
+      if(samples.length && samples[0].reduce((sum,n,i)=>sum+n*v[i],0)<Math.cos(2*rad))samples=[];
       samples.push(v);
       if(samples.length<8){input.x=input.z=0;return}
       const mean=[0,1,2].map(i=>samples.reduce((sum,p)=>sum+p[i],0)/samples.length);
       const len=Math.hypot(...mean)||1;
-      calibration.neutral=mean.map(n=>n/len);calibration.angle=angle;
+      calibration.neutral=mean.map(n=>n/len);
       samples=[];filtered=false;message('Tilt calibrated');
     }
     const n=calibration.neutral;
@@ -82,8 +87,8 @@ export function flightControls(field, settings, message, calibration = {}) {
     const forward=[n[1]*right[2]-n[2]*right[1],n[2]*right[0]-n[0]*right[2],n[0]*right[1]-n[1]*right[0]];
     const side=Math.asin(Math.max(-1,Math.min(1,dot(v,right))))/rad;
     const pitch=Math.asin(Math.max(-1,Math.min(1,dot(v,forward))))/rad;
-    const axisValue=v=>Math.sign(v)*Math.min(1,Math.max(0,Math.abs(v)-1.3)/20);
-    const x=axisValue(side*Math.cos(angle)+pitch*Math.sin(angle)),z=axisValue(pitch*Math.cos(angle)-side*Math.sin(angle));
+    const axisValue=v=>Math.sign(v)*Math.min(1,Math.max(0,Math.abs(v)-1.3)*(settings.sensitivity || 1)/20);
+    const x=axisValue(side),z=axisValue(pitch);
     const now=performance.now(),alpha=filtered?1-Math.exp(-Math.max(1,now-lastSample)/65):1;
     input.x+=(x-input.x)*alpha;input.z+=(z-input.z)*alpha;
     lastSample=now;filtered=true;
