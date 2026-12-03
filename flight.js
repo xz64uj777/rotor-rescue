@@ -1,8 +1,9 @@
-import {flightControls} from './controls.js?v=apron7';
+import {showSpeaker} from './speaker.js';
+import {flightControls} from './controls.js?v=rotor8';
 import * as T from './assets/three.js';
 export function fly(id,level,air,s,events){
  const field=document.querySelector('#flight');field.hidden=false;field.className=s.swapped?'swapped':'';
- field.innerHTML='<div class="hud"><div><b>'+level[0].toUpperCase()+'</b> <span id="stage"></span></div><div id="instruments"></div><button id="flightOptions" aria-label="Flight options">Options</button><button id="pause" aria-label="Pause flight">Ⅱ</button></div><div class="flighttip"></div><div class="pad">'+[['↑','w'],['←','a'],['↓','s'],['→','d']].map(([n,k])=>'<button aria-label="Move '+({w:'forward',a:'left',s:'back',d:'right'})[k]+'" data-key="'+k+'">'+n+'</button>').join('')+'</div><div class="flightactions">'+[['Lift +','e'],['Descend −','q'],['Land','l'],['Winch','r'],['Cargo','c']].map(([n,k])=>'<button data-key="'+k+'" class="'+(k==='r'||k==='c'?'accent':'')+'">'+n+'</button>').join('')+'</div>';
+ field.innerHTML='<div class="hud"><div><b>'+level[0].toUpperCase()+'</b> <span id="stage"></span></div><div id="instruments"></div><button id="cameraView" aria-label="Change camera view">📷</button><button id="flightSoundToggle"></button><button id="flightOptions" aria-label="Flight options">Options</button><button id="pause" aria-label="Pause flight">Ⅱ</button></div><div class="flighttip"></div><div class="pad">'+[['↑','w'],['←','a'],['↓','s'],['→','d']].map(([n,k])=>'<button aria-label="Move '+({w:'forward',a:'left',s:'back',d:'right'})[k]+'" data-key="'+k+'">'+n+'</button>').join('')+'</div><div class="flightactions">'+[['Lift +','e'],['Descend −','q'],['Land','l'],['Winch','r'],['Cargo','c']].map(([n,k])=>'<button data-key="'+k+'" class="'+(k==='r'||k==='c'?'accent':'')+'">'+n+'</button>').join('')+'</div>';
  let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch{field.innerHTML='<div class="modalback"><section class="modal" style="color:#253029"><h2>3D graphics unavailable</h2><p class="copy">Open this game in a browser with WebGL enabled to fly.</p><button class="secondary">Operations deck</button></section></div>';field.querySelector('button').onclick=()=>{field.hidden=true;field.innerHTML=''};return}
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));field.prepend(renderer.domElement);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,900),weather=s.weather==='Regional'?level[4]:s.weather;
@@ -62,32 +63,32 @@ export function fly(id,level,air,s,events){
  if(s.craft===1){for(let x of [-1,1])for(let z of [-1,1]){tube(craft,[0,.2,0],[x*2.3,.65,z*1.8],.16,orange);rotor(x*2.3,.85,z*1.8,1.65)}}else{tube(craft,[0,.03,1],[0,.58,5.1],.27,orange);box(orange,0,1.03,4.85,.17,1.3,.8,craft);box(ivory,0,.54,3.7,2.3,.12,.52,craft);tube(craft,[0,.9,0],[0,1.52,0],.12,black);rotor(0,1.55,0,s.craft===2?4.9:4.35);let tail=box(black,.18,.95,5,.09,1.9,.13,craft);tail.rotation.x=.7}
  let rope=box(0x383f38,0,-1,0,.045,1,.045,craft);rope.visible=false;let rain=null;if(['Rain','Storm','Snow'].includes(weather)){let pts=[];for(let i=0;i<450;i++)pts.push((rand()-.5)*80,rand()*45,(rand()-.5)*80);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));rain=new T.Points(g,new T.PointsMaterial({color:0xf1f6f4,size:weather==='Snow'?.17:.09}));scene.add(rain)}
  let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=air[1]+s.upgrade*20,grounded=true,aboard=false,hoist=0,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
- const keys=new Set(),tip=field.querySelector('.flighttip'),instruments=field.querySelector('#instruments');let audio,osc,gain;
+ const keys=new Set(),tip=field.querySelector('.flighttip'),instruments=field.querySelector('#instruments');const audio=new Audio('assets/rotor-loop.wav');
+ audio.loop=true;audio.volume=.75;audio.preservesPitch=false;
+ const speaker=field.querySelector('#flightSoundToggle');
  function syncAudio(){
-  if(!s.audio||paused){if(audio?.state==='running')audio.suspend().catch(()=>{});return}
-  try{
-   if(!audio){
-    const Context=window.AudioContext||window.webkitAudioContext;
-    if(!Context)return;
-    audio=new Context();
-    osc=audio.createOscillator();gain=audio.createGain();
-    osc.type='sawtooth';osc.frequency.value=108;gain.gain.value=.12;
-    const filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=720;
-    const blades=audio.createOscillator(),pulse=audio.createGain();
-    blades.frequency.value=17;pulse.gain.value=.075;
-    blades.connect(pulse).connect(gain.gain);osc.connect(filter).connect(gain).connect(audio.destination);
-    blades.start();osc.start();
-   }
-   if(audio.state!=='running')audio.resume().catch(()=>{});
-  }catch{}
+  showSpeaker(speaker,s.audio);
+  if(!s.audio||paused){audio.pause();return}
+  if(audio.paused)audio.play().catch(()=>{});
  }
+ speaker.onclick=()=>{s.audio=!s.audio;events.save();syncAudio()};
+ const winch=field.querySelector('[data-key=r]');winch.classList.add('winch-control');field.append(winch);
+ const views=[['Chase',4.9,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1]];
+ let viewIndex=0,zoom=1;
+ field.querySelector('#cameraView').onclick=()=>{viewIndex=(viewIndex+1)%views.length;msg(views[viewIndex][0]+' view')};
+ const canvas=renderer.domElement,points=new Map();
+ function spacing(){const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+ canvas.onpointermove=e=>{if(!points.has(e.pointerId))return;const before=points.size===2?spacing():0;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(before>1)zoom=T.MathUtils.clamp(zoom*before/Math.max(1,spacing()),.55,2.4)};
+ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>points.delete(e.pointerId);
+ canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.55,2.4)};
  syncAudio();
  field.addEventListener('pointerdown',syncAudio,true);
  function msg(t){notice=t;noticeUntil=clock+2.4}
  const controls=flightControls(field,s,msg);
- function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio?.close().catch(()=>{});let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
+ function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.pause();audio.removeAttribute('src');audio.load();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
  function finish(ok,reason){stop();events.finish(ok,reason)}
- function pause(options=false){if(paused||ended)return;paused=true;keys.clear();audio?.suspend().catch(()=>{});(options===true?events.options:events.pause)(()=>{controls.reset();paused=false;last=performance.now();syncAudio()},stop)}
+ function pause(options=false){if(paused||ended)return;paused=true;keys.clear();audio.pause();(options===true?events.options:events.pause)(()=>{controls.reset();paused=false;last=performance.now();syncAudio()},stop)}
  function blur(){keys.clear();pause()}function visibility(){if(document.hidden)blur()}
  function action(k){if(paused||ended)return;if(k==='l'){if(grounded){msg('Hold Lift to take off.');return}if(Math.hypot(x,z)>=8){msg('Land inside the marked base helipad.');return}landing=true;return}if(k!=='r'&&k!=='c')return;if(aboard||hoist)return;if(k!==(id%2?'c':'r')){msg(id%2?'Use Cargo to attach the supply crate.':'Use Winch to retrieve the survivor.');return}if(Math.hypot(x,z-target.z)>8){msg('Fly to the orange pickup beacon.');return}if(y-gy>16||y-gy<2){msg('Hover between 2 and 16 m above the pickup.');return}if((id%2?260:80)>air[2]){msg('Aircraft lift capacity exceeded.');return}hoist=2;vx=vz=vy=0;rope.visible=true}
  function down(e){if(paused||ended)return;let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();if('wasdqercl'.split('').includes(k)){e.preventDefault();keys.add(k);if(!e.repeat)action(k)}if(k==='p'||k==='escape'){e.preventDefault();pause()}}
@@ -108,11 +109,11 @@ export function fly(id,level,air,s,events){
  if(!grounded)fuel-=dt*(1+(aboard?.18:0));if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
  if(hoist){hoist=Math.max(0,hoist-dt);payload.position.y=gy+(y-gy-1)*(1-hoist/2);rope.scale.y=Math.max(.1,(y-payload.position.y));rope.position.y=-rope.scale.y/2;if(!hoist){aboard=true;payload.visible=rope.visible=false;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.');}}
  craft.position.set(x,y,z);craft.rotation.z=-vx*.018;craft.rotation.x=vz*.016;if(s.yaw){craft.rotation.y-=controls.yaw*dt*1.8}else if(Math.hypot(vx,vz)>1){let turn=Math.atan2(-vx,-vz)-craft.rotation.y;craft.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*3))}rotors.forEach(r=>r.rotation.y+=dt*23);beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;shadow.position.set(x,floor+.04,z);shadow.scale.set(1.8,2.7,1);
- camera.position.lerp(look.set(x+4.9,y+5.5,z+15.5),1-Math.exp(-dt*4));camera.lookAt(x,y+.65,z-4);
+ const [,cx,cy,cz]=views[viewIndex];camera.position.lerp(look.set(x+cx*zoom,y+cy*zoom,z+cz*zoom),1-Math.exp(-dt*4));camera.lookAt(x,y+.65,z-4);
  if(rain){rain.position.set(x,y-10,z);let p=rain.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]-=dt*(weather==='Snow'?2:15);if(p.array[i*3+1]<0)p.array[i*3+1]+=45}p.needsUpdate=true}
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx,-tz)/(Math.PI/4))+8)%8];
  instruments.textContent='ALT '+Math.max(0,Math.round(alt))+' m  ·  FUEL '+Math.ceil(fuel)+' L';
  tip.textContent=noticeUntil>clock?notice:hoist?'Retrieving payload…':landing?'Landing at base…':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):dist<8?(aboard?'Press Land (L) for safe delivery':alt>14?'Descend below 15 m to collect':(id%2?'Use Cargo (C)':'Use Winch (R)')+' to collect'):dir+'  '+(aboard?'Base helipad':'Pickup beacon')+' · '+Math.round(dist)+' m';
- if(osc)osc.frequency.value=grounded?96:125+vy*1.25;renderer.render(scene,camera)}
+ audio.playbackRate=grounded?.93:1.01+vy*.006;renderer.render(scene,camera)}
  frame(last)
 }
