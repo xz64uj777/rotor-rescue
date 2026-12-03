@@ -1,3 +1,4 @@
+import { createRotorAudio } from './rotor-audio.js?v=rotor13';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=rotor10';
 import * as T from './assets/three.js';
@@ -81,13 +82,12 @@ export function fly(id,level,air,s,events){
  const harnessHeight=id%2?1.48:1.42;
  let rope=box(0x383f38,0,0,0,.055,1,.055,scene);rope.visible=false;craft.rotation.order='YXZ';let rain=null;function applyWeather(){weather=s.weather==='Regional'?level[4]:s.weather;const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:id===2?0xb3d7e0:0xbbd8e4;scene.background.set(sky);scene.fog.color.set(sky);scene.fog.density=weather==='Fog'?.014:weather==='Storm'?.009:.0022;if(rain){scene.remove(rain);rain.geometry.dispose();rain.material.dispose();rain=null;}if(['Rain','Storm','Snow'].includes(weather)){let pts=[];for(let i=0;i<450;i++)pts.push((rand()-.5)*80,rand()*45,(rand()-.5)*80);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));rain=new T.Points(g,new T.PointsMaterial({color:0xf1f6f4,size:weather==='Snow'?.17:.09}));scene.add(rain)}}applyWeather();
  let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=air[1]+s.upgrade*20,grounded=true,aboard=false,hoist=0,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
- const keys=new Set(),tip=field.querySelector('.flighttip'),instruments=field.querySelector('#instruments');const audio=new Audio('assets/rotor-loop.wav');
- audio.loop=true;audio.volume=.75;audio.preservesPitch=false;
+ const keys=new Set(),tip=field.querySelector('.flighttip'),instruments=field.querySelector('#instruments');const audio=createRotorAudio(s.craft);
  const speaker=field.querySelector('#flightSoundToggle');
  function syncAudio(){
   showSpeaker(speaker,s.audio);
-  if(!s.audio||paused){audio.pause();return}
-  if(audio.paused)audio.play().catch(()=>{});
+  if(!s.audio||paused||ended){audio.pause();return}
+  audio.play();
  }
  speaker.onclick=()=>{s.audio=!s.audio;events.save();syncAudio()};
  const winch=field.querySelector(id%2?'[data-key=c]':'[data-key=r]');field.querySelector(id%2?'[data-key=r]':'[data-key=c]').remove();winch.classList.add('winch-control');field.append(winch);
@@ -111,7 +111,7 @@ export function fly(id,level,air,s,events){
  field.addEventListener('pointerdown',syncAudio,true);
  function msg(t){notice=t;noticeUntil=clock+2.4}
  let controls=flightControls(field,s,msg);let controlConfig=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');
- function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.pause();audio.removeAttribute('src');audio.load();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());shadowTexture.dispose();renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
+ function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());shadowTexture.dispose();renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
  function finish(ok,reason){stop();events.finish(ok,reason)}
  function pause(options=false){if(paused||ended)return;paused=true;keys.clear();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg);controlConfig=next}else controls.reset();const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather)applyWeather();paused=false;last=performance.now();syncAudio()},stop)}
  function blur(){keys.clear();pause()}function visibility(){if(document.hidden)blur()}
@@ -168,6 +168,6 @@ export function fly(id,level,air,s,events){
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
  instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m  ·  FUEL '+Math.ceil(fuel)+' L';
  tip.textContent=noticeUntil>clock?notice:hoist?'Retrieving payload…':landing?'Landing at base…':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):dist<8?(aboard?'Slow down and gently descend onto the helipad':y-gy>16?'Descend below 16 m to collect':y-gy<3?'Climb above the pickup to collect':(id%2?'Use Cargo (C)':'Use Winch (R)')+' to collect'):dir+'  '+(aboard?'Base helipad':'Pickup beacon')+' · '+Math.round(dist)+' m';
- if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+((x-world.minX)*world.scale)+' '+((z-world.minZ)*world.scale)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.playbackRate=grounded?.93:1.01+vy*.006;renderer.render(scene,camera)}
+ if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+((x-world.minX)*world.scale)+' '+((z-world.minZ)*world.scale)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:controls.yaw,loaded:aboard||hoist>0,agl:Math.max(0,y-touchdownFloor-1.36)});renderer.render(scene,camera)}
  frame(last)
 }
