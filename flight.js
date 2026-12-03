@@ -6,9 +6,9 @@ export function fly(id,level,air,s,events){
  field.innerHTML='<div class="hud"><div><b>'+level[0].toUpperCase()+'</b> <span id="stage"></span></div><div id="instruments"></div><button id="cameraView" aria-label="Change camera view">📷</button><button id="flightSoundToggle"></button><button id="flightOptions" aria-label="Flight options">Options</button><button id="pause" aria-label="Pause flight">Ⅱ</button></div><div class="flighttip"></div><div class="pad">'+[['↑','w'],['←','a'],['↓','s'],['→','d']].map(([n,k])=>'<button aria-label="Move '+({w:'forward',a:'left',s:'back',d:'right'})[k]+'" data-key="'+k+'">'+n+'</button>').join('')+'</div><div class="flightactions">'+[['Lift +','e'],['Descend −','q'],['Winch','r'],['Cargo','c']].map(([n,k])=>'<button data-key="'+k+'" class="'+(k==='r'||k==='c'?'accent':'')+'">'+n+'</button>').join('')+'</div>';
  let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch{field.innerHTML='<div class="modalback"><section class="modal" style="color:#253029"><h2>3D graphics unavailable</h2><p class="copy">Open this game in a browser with WebGL enabled to fly.</p><button class="secondary">Operations deck</button></section></div>';field.querySelector('button').onclick=()=>{field.hidden=true;field.innerHTML=''};return}
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));field.prepend(renderer.domElement);
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,900);let weather=s.weather==='Regional'?level[4]:s.weather;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,1800);let weather=s.weather==='Regional'?level[4]:s.weather;
  const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:id===2?0xb3d7e0:0xbbd8e4;
- scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,weather==='Fog'?.014:weather==='Storm'?.009:.0045);
+ scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,weather==='Fog'?.014:weather==='Storm'?.009:.0022);
  scene.add(new T.HemisphereLight(0xfff8e5,0x869985,2.3));const sun=new T.DirectionalLight(0xffedcd,2.8);sun.position.set(-35,72,30);scene.add(sun);
  const mats=new Map();function mat(c){if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,flatShading:true}));return mats.get(c)}
  function mesh(g,c,x,y,z,p=scene){let m=new T.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
@@ -17,23 +17,35 @@ export function fly(id,level,air,s,events){
  function ell(c,x,y,z,w,h,d,p){let m=mesh(orb,c,x,y,z,p);m.scale.set(w,h,d);return m}
  function tube(p,a,b,r,c){let v=new T.Vector3(...a),w=new T.Vector3(...b),d=w.clone().sub(v);let m=mesh(new T.CylinderGeometry(r,r,d.length(),8),c,0,0,0,p);m.position.copy(v.addScaledVector(d,.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
  let seed=152+id;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
- const target={x:0,z:-72};const baseGrade=id===3?0:id===2?3.3:6.6;
+ const world={minX:-300,maxX:300,minZ:-412.5,maxZ:225,scale:.4};const target={x:0,z:-150};const baseGrade=id===3?0:id===2?3.3:6.6;
  // Keep the apron wider than the pad plus a full terrain-grid diagonal.
- function height(x,z){
+ function rawHeight(x,z){
   if(id===3)return 0;
-  const natural=id===2&&x>28?-4:(Math.sin(x*.037+z*.027)*3+Math.cos(z*.065)*1.8+4.8)*(id===2?.5:1);
-  const blend=T.MathUtils.smoothstep(Math.hypot(x,z),15,30);
+  const broad=Math.sin(x*.012+z*.009)*5.5+Math.cos(z*.016-x*.008)*3.5;
+  const rolling=Math.sin(x*.037+z*.027)*2.6+Math.cos(z*.065)*1.4;
+  const hills=id===0?Math.max(0,Math.sin(x*.009-z*.014))*Math.min(16,Math.abs(x)*.055):0;
+  let natural=6.8+broad+rolling+hills;
+  if(id===2){const coast=28+Math.sin(z*.012)*12;natural=T.MathUtils.lerp(natural*.48,-4,T.MathUtils.smoothstep(x,coast-9,coast+9))}
+  const blend=T.MathUtils.smoothstep(Math.hypot(x,z),15,32);
   return T.MathUtils.lerp(baseGrade,natural,blend);
  }
- const terrain=new T.PlaneGeometry(480,480,120,120);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(id===3?0x828b86:id===2&&x>28?0x499ca7:id===2?0xb3a976:id===1?0x69885e:0x929c79).multiplyScalar(.92+rand()*.15);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,flatShading:true})));
+ // Match the actual triangulated ground, rather than an analytic height that can float above or below a triangle.
+ function height(x,z){
+  const ix=Math.floor(x/4)*4,iz=Math.floor(z/4)*4,u=(x-ix)/4,v=(z-iz)/4;
+  const a=rawHeight(ix,iz),b=rawHeight(ix+4,iz),c=rawHeight(ix,iz+4),d=rawHeight(ix+4,iz+4);
+  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
+ }
+ const terrain=new T.PlaneGeometry(1280,1280,320,320);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(id===3?0x858b84:id===2&&h<-.2?0x478e9d:id===2?0xb5aa7a:id===1?0x66855a:0x8c9975);const variation=.94+.055*Math.sin(x*.045+z*.018)+.045*Math.cos(z*.071-x*.024)+rand()*.035;col.multiplyScalar(variation);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({vertexColors:true,flatShading:true})));
  // Irregular rock faces share a single draw call across the mountain range.
  const ridgePositions=[],ridgeColors=[];
- for(let i=0;i<42;i++){
-  let angle=i/42*Math.PI*2,r=215+rand()*75,cx=Math.cos(angle)*r,cz=Math.sin(angle)*r,h=35+rand()*(id===0?68:36),w=32+rand()*35;
+ const ridgeClusters=id===0?[[-475,-330],[-460,145],[165,-520],[430,-250]]:id===1?[[-490,-260],[320,-520]]:id===2?[[-485,-300],[-460,190]]:[];
+ for(let i=0;i<ridgeClusters.length*(id===0?9:7);i++){
+  const cluster=ridgeClusters[Math.floor(i/(id===0?9:7))];
+  let cx=cluster[0]+(rand()-.5)*145,cz=cluster[1]+(rand()-.5)*160,h=25+rand()*(id===0?86:30),w=37+rand()*48;
   let rings=[],segments=9,tipOffset=(rand()-.5)*w*.65,profile=Array.from({length:segments},()=>.7+rand()*.55);
   for(let band=0;band<5;band++){let t=[0,.36,.63,.83,1][band],ring=[];
    for(let j=0;j<segments;j++){let ang=j/segments*Math.PI*2+.11*band,rad=w*(1-t)*profile[j]*(.85+rand()*.3);
-    ring.push([cx+Math.cos(ang)*rad+tipOffset*t,h*t-4+(band>0&&band<4?(rand()-.5)*h*.13:0),cz+Math.sin(ang)*rad])}rings.push(ring)}
+    ring.push([cx+Math.cos(ang)*rad+tipOffset*t,height(cx,cz)-5+h*t+(band>0&&band<4?(rand()-.5)*h*.13:0),cz+Math.sin(ang)*rad])}rings.push(ring)}
   for(let band=0;band<4;band++)for(let j=0;j<segments;j++){let k=(j+1)%segments;
    for(let tri of [[rings[band][j],rings[band+1][j],rings[band][k]],[rings[band][k],rings[band+1][j],rings[band+1][k]]]){
     ridgePositions.push(...tri.flat());col.set(id===0&&band>=2?(band===3?0xe2eded:rand()>.33?0xcbd8d7:0x869499):band===0?0x687f78:0x80908d).multiplyScalar(.86+rand()*.16);
@@ -43,17 +55,20 @@ export function fly(id,level,air,s,events){
  }
  const ridges=new T.BufferGeometry();ridges.setAttribute('position',new T.Float32BufferAttribute(ridgePositions,3));ridges.setAttribute('color',new T.Float32BufferAttribute(ridgeColors,3));ridges.computeVertexNormals();scene.add(new T.Mesh(ridges,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})));
  // Instance the forest canopy to keep the scene inexpensive on touch devices.
- const trees=[],blocks=[];for(let i=0;i<1100;i++){let x=(rand()-.5)*345,z=(rand()-.55)*330;if(Math.abs(x)<11&&z<19&&z>-91||id===2&&x>25)continue;let h=3+rand()*8;if(id===3){if(i%7===0)blocks.push({x,z,h:h*1.8})}else trees.push({x,z,h})}
+ const trees=[],blocks=[];for(let i=0;i<(id===3?1250:2500);i++){let x=(rand()-.5)*780,z=(rand()-.55)*770;if(Math.hypot(x,z)<25||Math.hypot(x-target.x,z-target.z)<17||Math.abs(x)<13&&z<25&&z>target.z-22||id===2&&(x>24||height(x,z)<0))continue;let h=3+rand()*8;if(id===3){if(i%9===0){x=Math.round(x/24)*24;z=Math.round(z/24)*24;if(Math.abs(x)>20&&!blocks.some(b=>b.x===x&&b.z===z))blocks.push({x,z,h:h*1.8})}}else trees.push({x,z,h})}
  const dummy=new T.Object3D();for(let j=0;j<2;j++){let inst=new T.InstancedMesh(pine,mat(j?0x3e6859:0x355c4d),trees.length);trees.forEach(({x,z,h},i)=>{dummy.position.set(x,height(x,z)+h*(j?.68:.43),z);dummy.scale.set(h*(j?.23:.32),h*(j?.65:.8),h*(j?.23:.32));dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix)});scene.add(inst)}
  blocks.forEach(({x,z,h})=>{box(0x768b91,x,h/2,z,7,h,6);box(0xaac0c2,x,h,z,7.3,.5,6.3)});
  if(id<3){
   const count=id===0?220:80,stones=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),mat(id===2?0xa89e84:0x8c918a),count);
-  for(let i=0;i<count;i++){let sx=(rand()-.5)*230,sz=(rand()-.52)*220;if(Math.abs(sx)<11)sx+=sx<0?-13:13;let radius=.4+rand()*1.8;dummy.position.set(sx,height(sx,sz),sz);dummy.scale.set(radius*1.4,radius*.67,radius);dummy.rotation.set(rand()*.2,rand()*6,rand()*.2);dummy.updateMatrix();stones.setMatrixAt(i,dummy.matrix)}scene.add(stones)
+  for(let i=0;i<count;i++){let sx=(rand()-.5)*690,sz=(rand()-.52)*660;if(Math.abs(sx)<16)sx+=sx<0?-20:20;if(Math.hypot(sx,sz)<24||Math.hypot(sx,sz-target.z)<19)sx+=sx<0?-24:24;if(id===2&&height(sx,sz)<0)sx=-Math.abs(sx)-25;let radius=.4+rand()*1.8;dummy.position.set(sx,height(sx,sz),sz);dummy.scale.set(radius*1.4,radius*.67,radius);dummy.rotation.set(rand()*.2,rand()*6,rand()*.2);dummy.updateMatrix();stones.setMatrixAt(i,dummy.matrix)}scene.add(stones)
  }
  const baseY=baseGrade+.25,padTop=baseY+.25;mesh(new T.CylinderGeometry(7.5,8,.5,32),0x536360,0,baseY,0);
  let ring=mesh(new T.RingGeometry(6.2,6.55,48),0xf2e6a7,0,baseY+.27,0);ring.rotation.x=-Math.PI/2;
  for(let x of [-1.4,1.4])box(0xfff3d3,x,baseY+.29,0,.65,.05,4.4);box(0xfff3d3,0,baseY+.31,0,2.9,.05,.65);
  box(0xbaad90,-13,3+height(-13,0),0,7,5,9);box(0x5d6c65,-13,5.8+height(-13,0),0,8,.5,10);
+ for(let i=0;i<12;i++){const ang=i*Math.PI/6;let lamp=mesh(new T.SphereGeometry(.12,8,6),0xffe4a1,Math.cos(ang)*6.85,padTop+.09,Math.sin(ang)*6.85);lamp.material=new T.MeshBasicMaterial({color:0xffe7a3})}
+ for(let z of [-2.5,0,2.5])box(0x345360,-9.46,baseGrade+3.7,z,.08,.82,1.1);
+ box(0x5d6c65,-9.44,baseGrade+1.4,0,.09,2.25,1.25);
  const gy=height(target.x,target.z);let payload=new T.Group();scene.add(payload);payload.position.set(0,gy,target.z);
  if(id%2){box(0xbd7837,0,.75,0,2.1,1.5,1.7,payload);for(let x of [-.65,.65])box(0x403f35,x,.76,0,.18,1.54,1.74,payload)}else{ell(0xe8b28a,0,1.85,0,.33,.35,.32,payload);box(0xf18a24,0,1.05,0,.7,.94,.48,payload);for(let x of [-.22,.22])box(0x29434b,x,.34,0,.23,.72,.27,payload);tube(payload,[-.3,1.4,0],[-.75,1.95,0],.13,0xe18a37);tube(payload,[.3,1.4,0],[.76,1.77,0],.13,0xe18a37)}
  const beacon=new T.Group();scene.add(beacon);let marker=mesh(new T.TorusGeometry(3.5,.13,6,44),0xff8b2e,0,.18,0,beacon);marker.rotation.x=Math.PI/2;let beaconTop=mesh(new T.OctahedronGeometry(1),0xff8428,0,6,0,beacon);beacon.position.set(0,gy,target.z);
@@ -64,7 +79,7 @@ export function fly(id,level,air,s,events){
  // The hoist cable lives in world space so it hangs independently of aircraft attitude.
  const hoistMount=new T.Vector3(0,-.85,0),anchor=new T.Vector3(),hook=new T.Vector3(),cableDelta=new T.Vector3(),upAxis=new T.Vector3(0,1,0),pickupStart=new T.Vector3();
  const harnessHeight=id%2?1.48:1.42;
- let rope=box(0x383f38,0,0,0,.055,1,.055,scene);rope.visible=false;craft.rotation.order='YXZ';let rain=null;function applyWeather(){weather=s.weather==='Regional'?level[4]:s.weather;const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:id===2?0xb3d7e0:0xbbd8e4;scene.background.set(sky);scene.fog.color.set(sky);scene.fog.density=weather==='Fog'?.014:weather==='Storm'?.009:.0045;if(rain){scene.remove(rain);rain.geometry.dispose();rain.material.dispose();rain=null;}if(['Rain','Storm','Snow'].includes(weather)){let pts=[];for(let i=0;i<450;i++)pts.push((rand()-.5)*80,rand()*45,(rand()-.5)*80);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));rain=new T.Points(g,new T.PointsMaterial({color:0xf1f6f4,size:weather==='Snow'?.17:.09}));scene.add(rain)}}applyWeather();
+ let rope=box(0x383f38,0,0,0,.055,1,.055,scene);rope.visible=false;craft.rotation.order='YXZ';let rain=null;function applyWeather(){weather=s.weather==='Regional'?level[4]:s.weather;const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:id===2?0xb3d7e0:0xbbd8e4;scene.background.set(sky);scene.fog.color.set(sky);scene.fog.density=weather==='Fog'?.014:weather==='Storm'?.009:.0022;if(rain){scene.remove(rain);rain.geometry.dispose();rain.material.dispose();rain=null;}if(['Rain','Storm','Snow'].includes(weather)){let pts=[];for(let i=0;i<450;i++)pts.push((rand()-.5)*80,rand()*45,(rand()-.5)*80);let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));rain=new T.Points(g,new T.PointsMaterial({color:0xf1f6f4,size:weather==='Snow'?.17:.09}));scene.add(rain)}}applyWeather();
  let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=air[1]+s.upgrade*20,grounded=true,aboard=false,hoist=0,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
  const keys=new Set(),tip=field.querySelector('.flighttip'),instruments=field.querySelector('#instruments');const audio=new Audio('assets/rotor-loop.wav');
  audio.loop=true;audio.volume=.75;audio.preservesPitch=false;
@@ -76,7 +91,7 @@ export function fly(id,level,air,s,events){
  }
  speaker.onclick=()=>{s.audio=!s.audio;events.save();syncAudio()};
  const winch=field.querySelector(id%2?'[data-key=c]':'[data-key=r]');field.querySelector(id%2?'[data-key=r]':'[data-key=c]').remove();winch.classList.add('winch-control');field.append(winch);
- const map=document.createElement('div');map.className='flightmap';map.innerHTML='<button type="button" aria-expanded="false" aria-controls="flightMapBody">Map ▾</button><div id="flightMapBody" hidden><svg viewBox="0 0 240 255" role="img" aria-label="Flight map showing base, pickup and aircraft"><rect width="240" height="255" fill="#253a33"/><g id="mapTerrain"></g><path d="M120 165V93" stroke="#f3e2b4" stroke-dasharray="4 5" opacity=".6"/><circle cx="120" cy="165" r="8" fill="#e9dfab" stroke="#fff"/><text x="120" y="168" text-anchor="middle" font-size="9" fill="#21332b">H</text><text x="132" y="169" font-size="10" fill="white">Base</text><g id="mapPickup"><circle cx="120" cy="93" r="6" fill="#ff8c39"/><text x="130" y="96" font-size="10" fill="white">Pickup</text></g><path id="mapAircraft" d="M0 -8L6 6 0 3 -6 6Z" fill="#8fe9ff" stroke="#10222b" stroke-width="1.4"/><text x="8" y="15" fill="white" font-size="10">N ↑</text></svg><small>▲ Aircraft · H Base · ● Pickup</small></div>';field.append(map);const mapBody=map.querySelector('#flightMapBody'),mapButton=map.querySelector('button'),mapAircraft=map.querySelector('#mapAircraft'),mapPickup=map.querySelector('#mapPickup');let terrainMarkup='';for(let mz=-165;mz<90;mz+=10){for(let mx=-120;mx<120;mx+=10){const h=height(mx+5,mz+5),light=Math.round(Math.max(19,Math.min(53,24+h*1.1)));terrainMarkup+='<rect x="'+(mx+120)+'" y="'+(mz+165)+'" width="10" height="10" fill="hsl(125 18% '+light+'%)"/>'}}map.querySelector('#mapTerrain').innerHTML=terrainMarkup;mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴'};
+ const map=document.createElement('div');map.className='flightmap';map.innerHTML='<button type="button" aria-expanded="false" aria-controls="flightMapBody">Map ▾</button><div id="flightMapBody" hidden><svg viewBox="0 0 240 255" role="img" aria-label="Flight map showing base, pickup and aircraft"><rect width="240" height="255" fill="#253a33"/><g id="mapTerrain"></g><path d="M120 165V105" stroke="#f3e2b4" stroke-dasharray="4 5" opacity=".6"/><circle cx="120" cy="165" r="8" fill="#e9dfab" stroke="#fff"/><text x="120" y="168" text-anchor="middle" font-size="9" fill="#21332b">H</text><text x="132" y="169" font-size="10" fill="white">Base</text><g id="mapPickup"><circle cx="120" cy="105" r="6" fill="#ff8c39"/><text x="130" y="108" font-size="10" fill="white">Pickup</text></g><path id="mapAircraft" d="M0 -8L6 6 0 3 -6 6Z" fill="#8fe9ff" stroke="#10222b" stroke-width="1.4"/><text x="8" y="15" fill="white" font-size="10">N ↑</text></svg><small>▲ Aircraft · H Base · ● Pickup</small></div>';field.append(map);const mapBody=map.querySelector('#flightMapBody'),mapButton=map.querySelector('button'),mapAircraft=map.querySelector('#mapAircraft'),mapPickup=map.querySelector('#mapPickup');let terrainMarkup='';for(let mz=-165;mz<90;mz+=10){for(let mx=-120;mx<120;mx+=10){const wx=world.minX+(mx+125)/world.scale,wz=world.minZ+(mz+170)/world.scale,h=height(wx,wz),light=Math.round(Math.max(19,Math.min(53,24+h*1.1))),tint=id===2&&h<0?'hsl(190 35% 37%)':id===3?'hsl(145 7% 39%)':'hsl(125 18% '+light+'%)';terrainMarkup+='<rect x="'+(mx+120)+'" y="'+(mz+165)+'" width="10" height="10" fill="'+tint+'"/>'}}map.querySelector('#mapTerrain').innerHTML=terrainMarkup;mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴'};
  const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1]];
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
  function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null}
@@ -96,17 +111,32 @@ export function fly(id,level,air,s,events){
  field.addEventListener('pointerdown',syncAudio,true);
  function msg(t){notice=t;noticeUntil=clock+2.4}
  let controls=flightControls(field,s,msg);let controlConfig=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');
- function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.pause();audio.removeAttribute('src');audio.load();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
+ function stop(){field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.pause();audio.removeAttribute('src');audio.load();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());shadowTexture.dispose();renderer.dispose();renderer.forceContextLoss();field.innerHTML='';field.hidden=true}
  function finish(ok,reason){stop();events.finish(ok,reason)}
  function pause(options=false){if(paused||ended)return;paused=true;keys.clear();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg);controlConfig=next}else controls.reset();const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather)applyWeather();paused=false;last=performance.now();syncAudio()},stop)}
  function blur(){keys.clear();pause()}function visibility(){if(document.hidden)blur()}
- function action(k){if(paused||ended)return;if(k!=='r'&&k!=='c')return;if(aboard||hoist)return;if(k!==(id%2?'c':'r')){msg(id%2?'Use Cargo to attach the supply crate.':'Use Winch to retrieve the survivor.');return}if(Math.hypot(x,z-target.z)>8){msg('Fly to the orange pickup beacon.');return}if(y-gy>16||y-gy<3){msg('Hover between 3 and 16 m above the pickup.');return}if((id%2?260:80)>air[2]){msg('Aircraft lift capacity exceeded.');return}hoist=2;pickupStart.copy(payload.position);vx=vz=vy=0;rope.visible=true}
+ function action(k){if(paused||ended)return;if(k!=='r'&&k!=='c')return;if(aboard||hoist)return;if(k!==(id%2?'c':'r')){msg(id%2?'Use Cargo to attach the supply crate.':'Use Winch to retrieve the survivor.');return}if(Math.hypot(x-target.x,z-target.z)>8){msg('Fly to the orange pickup beacon.');return}if(y-gy>16||y-gy<3){msg('Hover between 3 and 16 m above the pickup.');return}if((id%2?260:80)>air[2]){msg('Aircraft lift capacity exceeded.');return}hoist=2;pickupStart.copy(payload.position);vx=vz=vy=0;rope.visible=true}
  function down(e){if(paused||ended)return;let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();if('wasdqerc'.split('').includes(k)){e.preventDefault();keys.add(k);if(!e.repeat)action(k)}if(k==='p'||k==='escape'){e.preventDefault();pause()}}
  function up(e){keys.delete(({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase())}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);document.addEventListener('visibilitychange',visibility);field.querySelector('#pause').onclick=()=>pause();field.querySelector('#flightOptions').onclick=()=>pause(true);
  field.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k);action(k)};b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>keys.delete(k)});
  function size(){renderer.setSize(field.clientWidth,field.clientHeight,false);camera.aspect=field.clientWidth/field.clientHeight;camera.updateProjectionMatrix()}size();window.addEventListener('resize',size);
- const shadow=mesh(new T.CircleGeometry(1,28),0x536354,0,.1,0);shadow.rotation.x=-Math.PI/2;
+ // A soft aircraft-shaped contact shadow follows the terrain even on sloped ground.
+ const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const sh=shadowCanvas.getContext('2d');
+ function shadowEllipse(cx,cy,rx,ry,opacity){sh.save();sh.translate(cx,cy);sh.scale(rx,ry);const g=sh.createRadialGradient(0,0,.15,0,0,1);g.addColorStop(0,'rgba(0,0,0,'+opacity+')');g.addColorStop(.68,'rgba(0,0,0,'+(opacity*.65)+')');g.addColorStop(1,'rgba(0,0,0,0)');sh.fillStyle=g;sh.fillRect(-1,-1,2,2);sh.restore()}
+ shadowEllipse(64,57,56,48,.42);shadowEllipse(64,58,20,32,.95);
+ if(s.craft!==1){shadowEllipse(64,93,8,28,.78)}else for(let sx of [35,93])for(let sz of [36,85])shadowEllipse(sx,sz,24,24,.55);
+ const shadowTexture=new T.CanvasTexture(shadowCanvas);
+ const shadowGeo=new T.PlaneGeometry(2,2,12,12);shadowGeo.rotateX(-Math.PI/2);
+ const shadowPos=shadowGeo.attributes.position,shadowLocal=shadowPos.array.slice();
+ const shadowMat=new T.MeshBasicMaterial({map:shadowTexture,transparent:true,opacity:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const shadow=new T.Mesh(shadowGeo,shadowMat);shadow.frustumCulled=false;shadow.renderOrder=1;scene.add(shadow);
+ function updateShadow(ground){
+  const agl=Math.max(0,y-ground-1.36),spread=(s.craft===2?6:s.craft===1?4.8:5.3)+Math.min(agl*.045,2.4),ch=Math.cos(craft.rotation.y),sn=Math.sin(craft.rotation.y);
+  shadowMat.opacity=.88/(1+agl*.022);
+  for(let i=0;i<shadowPos.count;i++){const lx=shadowLocal[i*3]*spread,lz=shadowLocal[i*3+2]*spread*1.15,wx=x+lx*ch+lz*sn,wz=z-lx*sn+lz*ch;let gy=Math.hypot(wx,wz)<=7.5?padTop+.08:height(wx,wz);shadowPos.setXYZ(i,wx,gy+.085,wz)}
+  shadowPos.needsUpdate=true;
+ }
  let slowFrames=0;const cameraOffset=new T.Vector3(),cameraAim=new T.Vector3();function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055&&++slowFrames>=8&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.8));slowFrames=0}let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;const floor=Math.hypot(x,z)<=7.5?padTop:height(x,z),alt=y-floor-1.36;
  if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;let moving=!grounded&&!landing&&!hoist,blend=1-Math.exp(-dt*(s.craft===1?4.4:s.craft===2?2.1:3.2)),speed=air[3]/12*(aboard?1-(id%2?260:80)/air[2]*.22:1);
  let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.sensitivity)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.sensitivity)*(s.invertZ?-1:1),norm=Math.max(1,Math.hypot(dx,dz));
@@ -116,7 +146,7 @@ export function fly(id,level,air,s,events){
  const worldX=s.yaw?dx*cs+dz*sn:dx,worldZ=s.yaw?-dx*sn+dz*cs:dz;
  vx+=((moving?worldX/norm*speed:0)-vx)*blend;vz+=((moving?worldZ/norm*speed:0)-vz)*blend;let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7;vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}if(weather==='Storm'&&moving)vx+=Math.sin(clock)*dt*.7;
- x=T.MathUtils.clamp(x+vx*dt,-120,120);z=T.MathUtils.clamp(z+vz*dt,-165,90);y=Math.min(80,y+vy*dt);
+ x=T.MathUtils.clamp(x+vx*dt,world.minX,world.maxX);z=T.MathUtils.clamp(z+vz*dt,world.minZ,world.maxZ);y=Math.min(80,y+vy*dt);
  const touchdownFloor=Math.hypot(x,z)<=7.5?padTop:height(x,z);if(!grounded&&y<=touchdownFloor+1.36&&vy<=0){if(vy<-3.5||Math.hypot(vx,vz)>4){finish(false,'Terrain impact. Slow down and descend gently for a controlled touchdown.');return}grounded=true;y=touchdownFloor+1.36;vx=vz=vy=0;if(Math.hypot(x,z)<=7.5){if(aboard){finish(true,'Safe delivery at base. Dispatch has cleared your aircraft for its next flight.');return}msg('Back at base. The pickup is still waiting.')}else msg('Landed away from base. Lift off to continue.')}
  if(moving&&trees.some(t=>Math.abs(x-t.x)<t.h*.15&&Math.abs(z-t.z)<t.h*.15&&y<height(t.x,t.z)+t.h*.94)){finish(false,'Tree strike. Climb above the canopy or follow the open corridor to the beacon.');return}
  if(moving&&blocks.some(b=>Math.abs(x-b.x)<4.1&&Math.abs(z-b.z)<3.7&&y<b.h+1)){finish(false,'Building impact. Climb above the rooftops before crossing the city.');return}
@@ -129,15 +159,15 @@ export function fly(id,level,air,s,events){
   payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,anchor.y-harnessHeight-.15,t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
   if(!hoist){aboard=true;payload.visible=rope.visible=false;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}
- }rotors.forEach(r=>r.rotation.y+=dt*23);beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;shadow.position.set(x,floor+.04,z);shadow.scale.set(1.8,2.7,1);
+ }rotors.forEach(r=>r.rotation.y+=dt*23);beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
  const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);
  cameraOffset.set(Math.sin(azimuth)*horizontal,radius*Math.sin(elevation),Math.cos(azimuth)*horizontal);
  camera.position.copy(craft.position).add(cameraOffset);camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.6);
  cameraAim.set(x,y+.65,z);camera.lookAt(cameraAim);
  if(rain){rain.position.set(x,y-10,z);let p=rain.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]-=dt*(weather==='Snow'?2:15);if(p.array[i*3+1]<0)p.array[i*3+1]+=45}p.needsUpdate=true}
  const tx=beacon.position.x-x,tz=beacon.position.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
- instruments.textContent='ALT '+Math.max(0,Math.round(alt))+' m  ·  FUEL '+Math.ceil(fuel)+' L';
+ instruments.textContent='ALT '+Math.max(0,Math.round(y-touchdownFloor-1.36))+' m  ·  FUEL '+Math.ceil(fuel)+' L';
  tip.textContent=noticeUntil>clock?notice:hoist?'Retrieving payload…':landing?'Landing at base…':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):dist<8?(aboard?'Slow down and gently descend onto the helipad':y-gy>16?'Descend below 16 m to collect':y-gy<3?'Climb above the pickup to collect':(id%2?'Use Cargo (C)':'Use Winch (R)')+' to collect'):dir+'  '+(aboard?'Base helipad':'Pickup beacon')+' · '+Math.round(dist)+' m';
- if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+(x+120)+' '+(z+165)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.playbackRate=grounded?.93:1.01+vy*.006;renderer.render(scene,camera)}
+ if(!mapBody.hidden){mapAircraft.setAttribute('transform','translate('+((x-world.minX)*world.scale)+' '+((z-world.minZ)*world.scale)+') rotate('+(-craft.rotation.y*180/Math.PI)+')');mapPickup.style.opacity=aboard?'.25':'1'}audio.playbackRate=grounded?.93:1.01+vy*.006;renderer.render(scene,camera)}
  frame(last)
 }
