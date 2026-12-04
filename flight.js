@@ -2,7 +2,7 @@ import {rooftopJobs,rooftopState,rooftopAttach,rooftopRelease,rooftopSettlement,
 import {loadContact} from './load-contact.mjs?v=rotor42';
 import {difficulties,flightReport} from './contracts.js';
 import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs';
-import {platform,shoreCargo,shipPose,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48';
+import {platform,shoreCargo,shipPose,shipDeck,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48c';
 import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
 import {yawCommand,precisionProfile,slingStress} from './flight-assist.js?v=rotor33';
 import {adjustCable} from './sling-cable.js?v=rotor30';
@@ -279,8 +279,15 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  for(const side of [-1,1]){box(0xffb82f,platform.x+side*13.5,12.6,platform.z,.18,1.2,28);box(0xffb82f,platform.x,12.6,platform.z+side*13.5,28,1.2,.18)}
  const circle=mesh(new T.RingGeometry(3.8,4,48),0xffd44b,platform.x,12.08,platform.z);circle.rotation.x=-Math.PI/2;
  box(0xe5a13c,platform.x-9,13.8,platform.z-9,5,3.6,5);tube(scene,[platform.x+9,12,platform.z-9],[platform.x+9,21,platform.z-9],.28,0xeab851);
- scene.add(vessel);box(0x21445b,0,-2,0,18,4,38,vessel);box(0x952f2b,0,-3.1,0,17,1.8,37,vessel);box(0x647b75,0,-.25,0,18,.5,38,vessel);box(0xe3e8df,0,2.4,13,14,4.8,10,vessel);box(0x385a6d,0,3.9,7.94,12,1.2,.12,vessel);
- const ring=mesh(new T.RingGeometry(5.7,6,48),0xffdf77,0,.075,0,vessel);ring.rotation.x=-Math.PI/2;for(const dx of [-2,2])box(0xeaece1,dx,.05,0,.6,.06,5,vessel);box(0xeaece1,0,.055,0,4.5,.07,.6,vessel);vessel.position.set(ship.x,ship.y,ship.z);
+ scene.add(vessel);
+ // Extended forward flight deck; the bridge is aft, behind the rotor clearance area.
+ box(0x21445b,0,-2,8,28,4,50,vessel);box(0x952f2b,0,-3.1,8,27,1.8,49,vessel);
+ box(0x647b75,0,-.25,8,28,.5,50,vessel);
+ box(0xe3e8df,0,2.4,25,17,4.8,10,vessel);box(0x385a6d,0,3.9,19.94,15,1.2,.12,vessel);
+ for(const side of [-1,1]){box(0xe7e9df,side*12.8,.03,0,.16,.06,24,vessel);}
+ box(0xe7e9df,0,.03,-12,25.6,.06,.16,vessel);
+ box(0xe7e9df,0,.03,12,25.6,.06,.16,vessel);
+ const ring=mesh(new T.RingGeometry(6.7,7,48),0xffdf77,0,.075,0,vessel);ring.rotation.x=-Math.PI/2;for(const dx of [-2,2])box(0xeaece1,dx,.05,0,.6,.06,5,vessel);box(0xeaece1,0,.055,0,4.5,.07,.6,vessel);vessel.position.set(ship.x,ship.y,ship.z);vessel.rotation.y=ship.heading;
  }
  function makeHVAC(job){const p=new T.Group();scene.add(p);const i=rooftopJobs.indexOf(job),w=1.8+i*.22,d=2.4+i*.38,h=1.15+i*.18;
   box(0x414b4e,0,.12,0,w+.15,.24,d+.15,p);box(0xbfc5be,0,.24+h/2,0,w,h,d,p);
@@ -597,7 +604,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   cargoShadowPos.needsUpdate=true;
  }
  let slowFrames=0;const cameraOffset=new T.Vector3(),cameraAim=new T.Vector3(),hookFocus=new T.Vector3();function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055){if(++slowFrames>=12&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.83));slowFrames=0}}else slowFrames=Math.max(0,slowFrames-1);let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;
- if(offshore){ship=shipPose(clock);vessel.position.set(ship.x,ship.y,ship.z);if(offshoreStage===2)beacon.position.set(ship.x,ship.y+.3,ship.z);}
+ if(offshore){ship=shipPose(clock);vessel.position.set(ship.x,ship.y,ship.z);vessel.rotation.y=ship.heading;if(offshoreStage===2)beacon.position.set(ship.x,ship.y+.3,ship.z);}
  if(brokenDrop){
   const d=brokenDrop,p=payload.position;d.age+=dt;d.vy-=9.81*dt;p.x+=d.vx*dt;p.z+=d.vz*dt;p.y=Math.max(supportSurface(p.x,p.z),p.y+d.vy*dt);updateCargoShadow();
   rotors.forEach(r=>r.rotation.y+=dt*23);cameraOffset.set(p.x+8,p.y+5,p.z+12);camera.position.lerp(cameraOffset,1-Math.exp(-dt*5));camera.lookAt(p);
@@ -624,7 +631,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const ridgeGust=whiteout?Math.max(0,1-Math.hypot(x-ridgePass.x,z-ridgePass.z)/105)*.42:0;const gust=(wind+missionWind+ridgeGust)*(.8+.35*Math.sin(clock*.8+id)+.22*Math.sin(clock*2.1));
  if(moving){vx+=Math.cos(windAngle)*gust*dt*3*assist.wind;vz+=Math.sin(windAngle)*gust*dt*3*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}x=T.MathUtils.clamp(x+vx*dt,world.minX,world.maxX);z=T.MathUtils.clamp(z+vz*dt,world.minZ,world.maxZ);y=Math.min(120,y+vy*dt);
- if(offshore&&!grounded&&insideDeck(x,z,ship,9,19)&&y<=ship.y+1.36&&vy<=ship.vy){if(offshoreStage===2&&shipLanding(ship,x,z,vx,vz,vy)){landingSpeed=Math.hypot(vx-ship.vx,vz-ship.vz);sinkRate=Math.abs(vy-ship.vy);finish(true,'Equipment delivered and safe landing on the moving supply ship.');return}finish(false,'Unsafe ship touchdown. Match deck speed and land inside the marked circle after delivery.');return}
+ if(offshore&&!grounded&&shipDeck(x,z,ship)&&y<=ship.y+1.36&&vy<=ship.vy){if(offshoreStage===2&&shipLanding(ship,x,z,vx,vz,vy)){landingSpeed=Math.hypot(vx-ship.vx,vz-ship.vz);sinkRate=Math.abs(vy-ship.vy);finish(true,'Equipment delivered and safe landing on the moving supply ship.');return}finish(false,'Unsafe ship touchdown. Match deck speed and land inside the marked circle after delivery.');return}
  if(offshore&&!grounded&&insideDeck(x,z,platform,14,14)&&y<platform.y+1.36){finish(false,'Offshore platform impact. Keep the aircraft clear.');return}
  if((region===2||fireMission||id===1)&&height(x,z)<-.2&&y<1.4){finish(false,'Water impact. Stay above the surface.');return}
  if(roofMission&&rooftopJobs.some(j=>Math.abs(x-j.drop.x)<10&&Math.abs(z-j.drop.z)<10&&y<j.drop.y+1.36)){finish(false,'Rooftop impact. Keep the aircraft above the roof.');return}
