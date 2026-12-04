@@ -226,7 +226,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   for(const p of layout.parts){if(!byColor.has(p.c))byColor.set(p.c,[]);byColor.get(p.c).push(p)}
   for(const [c,parts] of byColor){const batch=new T.InstancedMesh(cube,mat(c),parts.length);parts.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.h,p.d);dummy.rotation.set(0,0,0);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix)});batch.instanceMatrix.needsUpdate=true;scene.add(batch)}
   // Project markings onto terrain in small tiles; never change its physical surface.
-  for(const m of layout.marks){if(!markColors.has(m.c))markColors.set(m.c,[]);const verts=markColors.get(m.c);const nx=Math.ceil(m.w/2),nz=Math.ceil(m.d/2);for(let ix=0;ix<nx;ix++)for(let iz=0;iz<nz;iz++){const x0=m.x-m.w/2+ix*m.w/nx,x1=x0+m.w/nx,z0=m.z-m.d/2+iz*m.d/nz,z1=z0+m.d/nz;for(const [x,z] of [[x0,z0],[x0,z1],[x1,z0],[x1,z0],[x0,z1],[x1,z1]])verts.push(x,height(x,z)+.055,z)}}
+  for(const m of layout.marks){if(!markColors.has(m.c))markColors.set(m.c,[]);const verts=markColors.get(m.c);const nx=Math.ceil(m.w/2),nz=Math.ceil(m.d/2);for(let ix=0;ix<nx;ix++)for(let iz=0;iz<nz;iz++){const x0=m.x-m.w/2+ix*m.w/nx,x1=x0+m.w/nx,z0=m.z-m.d/2+iz*m.d/nz,z1=z0+m.d/nz;for(const [x,z] of [[x0,z0],[x0,z1],[x1,z0],[x1,z0],[x0,z1],[x1,z1]])verts.push(x,height(x,z)+(c===0xe4dfcb||c===0xe8b743?.085:.055),z)}}
   for(const [c,verts] of markColors){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(verts,3));g.computeVertexNormals();scene.add(new T.Mesh(g,mat(c)))}
   blocks.push(...layout.structures);
   dummy.rotation.set(0,0,0);
