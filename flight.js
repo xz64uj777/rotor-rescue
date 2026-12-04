@@ -46,7 +46,7 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  const brakingBlend=easing?1-Math.pow(1-blend,1-.68*smooth(forward,4,15)):blend;
  vx=nextVx+(worldX-nextVx)*brakingBlend;
  vz=nextVz+(worldZ-nextVz)*brakingBlend;
- return {vx,vz,heading,roll,pitch,turnRate:dt>0?turn/dt:0};
+ return {vx,vz,heading,roll,pitch,brakingBlend,turnRate:dt>0?turn/dt:0};
 }
 export async function fly(id,level,air,s,events,forceClassic=false){
  const industrial=id===9,gridMission=id===11,roofMission=id===3||gridMission,offshore=id===10;
@@ -662,7 +662,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  // Wind contributes a bounded ground-speed offset to the control target.
  // Apply the sling limiter last so a sustained gust cannot overpower braking each frame.
  if(moving){
-  const drift=Math.min(4,Math.max(0,gust))*assist.wind*blend;
+  const drift=Math.min(4,Math.max(0,gust))*assist.wind*motion.brakingBlend;
   vx+=Math.cos(windAngle)*drift;
   vz+=Math.sin(windAngle)*drift;
   vy+=Math.min(4,wind)*.22*Math.sin(clock*1.8)*assist.wind*blend;
