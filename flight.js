@@ -63,7 +63,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  let quality=qualityLevels[s.graphics]||qualityLevels.High;
  renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));if(renderer.shadowMap)renderer.shadowMap.type=engine.modern?T.PCFShadowMap:T.PCFSoftShadowMap;field.prepend(renderer.domElement);
  if(T.ACESFilmicToneMapping!==undefined){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;}
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,industrial?4000:1800);let weather=s.weather==='Regional'?level[4]:s.weather;let forecast=weatherPlan(id,weather,s.difficulty);const plannedFault=faultPlan(s.difficulty);let activeFault=null,airborneSeconds=0;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,industrial?4000:1800);let weather=s.weather==='Regional'?level[4]:s.weather;let forecast=weatherPlan(id,weather,s.difficulty);let plannedFault=faultPlan(s.difficulty);let activeFault=null,airborneSeconds=0;
  const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:region===2?0xb3d7e0:0xbbd8e4;
  scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,weather==='Fog'?.014:weather==='Storm'?.009:.0022);
  const hemi=new T.HemisphereLight(0xfff8e5,0x869985,2.0);scene.add(hemi);const sun=new T.DirectionalLight(0xffedcd,2.5);sun.position.set(-35,72,30);scene.add(sun,sun.target);
@@ -388,7 +388,27 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  applyQuality();
  const hoistDuration=[3.5,4,4.5,4,6,1,6,7][id]||4, pickupRadius=([7,7,6,5,4,11,5,6][id]||6)*rules.tolerance;
  const equipment=aircraftPerformance(s.owned?.includes(s.craft)?s.aircraftUpgrades:null,s.craft),fuelCapacity=(offshore||roofMission||whiteout?air[1]*2.5:industrial?air[1]*3.5:air[1])+equipment.fuelLitres,fuelBurnScale=timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ const checkpointKey='rotor-rescue-flight-v1-'+id;let checkpointAt=-5,checkpointPhase='';
+ function clearCheckpoint(){if(roofMission)try{localStorage.removeItem(checkpointKey)}catch{}}
+ function saveCheckpoint(force=false){
+ if(!roofMission||ended||brokenDrop||(!force&&clock-checkpointAt<5)||clock<10&&roofState.index===0&&!aboard)return;
+ try{localStorage.setItem(checkpointKey,JSON.stringify({v:1,id,craft:s.craft,difficulty:s.difficulty,index:roofState.index,carrying:roofState.carrying,errors:roofErrors.slice(),x,y,z,vx,vy,vz,grounded,fuel,clock,airborneSeconds,activeFault,plannedFault,heading:craft.rotation.y,pitch:craft.rotation.x,roll:craft.rotation.z,precisionHover,slingLength,slingX,slingZ,swingVx,swingVz,slingLifted,emptyLength,emptySwing,payload:[payload.position.x,payload.position.y,payload.position.z],overloadSeconds}));checkpointAt=clock;checkpointPhase=roofState.index+':'+roofState.phase;saveIndicator.textContent='FLIGHT SAVED'}catch{saveIndicator.textContent='SAVE UNAVAILABLE'}
+ }
+ function restoreCheckpoint(){
+ if(!roofMission)return false;let q;try{q=JSON.parse(localStorage.getItem(checkpointKey)||'null')}catch{return false}
+ if(!q||q.v!==1||q.id!==id||q.craft!==s.craft||q.difficulty!==s.difficulty||!Number.isInteger(q.index)||q.index<0||q.index>rooftopJobs.length||typeof q.carrying!=='boolean'||q.carrying&&q.index===rooftopJobs.length||!Array.isArray(q.payload)||q.payload.length!==3||!Array.isArray(q.errors)||q.errors.length!==q.index||!q.errors.every(Number.isFinite)||![q.x,q.y,q.z,q.vx,q.vy,q.vz,q.fuel,q.clock,q.airborneSeconds,q.heading,q.pitch,q.roll,q.slingLength,q.slingX,q.slingZ,q.swingVx,q.swingVz,q.emptyLength,q.overloadSeconds,...q.payload].every(Number.isFinite)||q.fuel<=0||q.clock<0||q.y<height(q.x,q.z)||q.y>121||q.x<world.minX||q.x>world.maxX||q.z<world.minZ||q.z>world.maxZ||q.slingLength<0||q.slingLength>35||q.emptyLength<0||q.emptyLength>30)return false;
+ roofState=rooftopState(q.index,q.carrying);roofErrors.push(...q.errors);scene.remove(payload);
+ for(let j=0;j<q.index;j++){const job=rooftopJobs[j],installed=makeHVAC(job);installed.position.set(job.drop.x,job.drop.y,job.drop.z);if(j===q.index-1&&roofState.phase==='return')payload=installed;}
+ if(roofState.job){payload=makeHVAC(roofState.job);payload.position.set(...q.payload);loadKg=roofState.job.kg;harnessHeight=1.65+roofState.index*.18;target.x=roofState.job.pickup.x;target.z=roofState.job.pickup.z;gy=height(target.x,target.z)}
+ x=q.x;y=q.y;z=q.z;vx=q.vx;vy=q.vy;vz=q.vz;grounded=q.grounded===true;fuel=Math.min(fuelCapacity,q.fuel);clock=q.clock;airborneSeconds=q.airborneSeconds;aboard=q.carrying;craft.position.set(x,y,z);craft.rotation.set(q.pitch,q.heading,q.roll,'YXZ');craft.updateMatrixWorld(true);
+ slingLength=q.slingLength;slingX=q.slingX;slingZ=q.slingZ;swingVx=q.swingVx;swingVz=q.swingVz;slingLifted=q.slingLifted===true;emptyLength=q.emptyLength;emptyGoal=null;emptySwing=q.emptySwing&&[q.emptySwing.x,q.emptySwing.z,q.emptySwing.vx,q.emptySwing.vz].every(Number.isFinite)?q.emptySwing:{x:0,z:0,vx:0,vz:0};overloadSeconds=q.overloadSeconds;precisionHover=q.precisionHover===true;hoverButton.textContent='Hover assist: '+(precisionHover?'ON':'OFF');hoverButton.setAttribute('aria-pressed',String(precisionHover));rope.visible=aboard||emptyLength>.001;activeFault=['power','hydraulic'].includes(q.activeFault)?q.activeFault:null;plannedFault=q.plannedFault&&['power','hydraulic'].includes(q.plannedFault.type)&&Number.isFinite(q.plannedFault.at)?q.plannedFault:null;
+ if(activeFault){faultNotice.hidden=false;faultNotice.textContent=activeFault==='power'?'ENGINE POWER REDUCED · LAND SAFELY':'HYDRAULIC RESPONSE REDUCED · LAND SAFELY'}
+ checkpointAt=clock;checkpointPhase=roofState.index+':'+roofState.phase;saveIndicator.textContent='FLIGHT RESTORED';return true;
+ }
+ const pageHideCheckpoint=()=>saveCheckpoint(true);
  const keys=new Set(),tip=field.querySelector('.flighttip'),winchStatus=field.querySelector('#winchStatus'),speedReadout=field.querySelector('#flightGroundSpeed'),altReadout=field.querySelector('#flightAltitude'),fuelReadout=field.querySelector('#flightFuel'),headingReadout=field.querySelector('#flightHeading'),windReadout=field.querySelector('#flightWind');const faultNotice=document.createElement('div');faultNotice.hidden=true;faultNotice.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:#702d25ee;color:white;border-radius:6px;padding:6px 9px;max-width:70%;text-align:center;font:600 12px system-ui;pointer-events:none';field.append(faultNotice);const audio=createRotorAudio(s.craft),setWinchStatus=(state,html)=>{if(winchStatus.dataset.state!==state)winchStatus.dataset.state=state;if(winchStatus.innerHTML!==html)winchStatus.innerHTML=html};const radio=createDispatchRadio(()=>s.audio&&s.radioVoice!==false&&!paused&&!ended);
+ const saveIndicator=document.createElement('small');saveIndicator.style.cssText='display:block;font-size:10px;color:#b7f0c5';saveIndicator.textContent='AUTOSAVE READY';if(roofMission)field.querySelector('.hud>div').append(saveIndicator);
+ const towerReadout=document.createElement('div');if(roofMission){towerReadout.innerHTML='<span id="towerLabel">TARGET HEIGHT</span><strong id="towerHeight">— ft</strong><span id="towerRelative" style="display:block;font-size:10px">—</span>';field.querySelector('.flight-readouts').append(towerReadout);}
  const speaker=field.querySelector('#flightSoundToggle');
  function syncAudio(){radio.sync();
   showSpeaker(speaker,s.audio);
@@ -472,7 +492,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  field.addEventListener('pointerdown',syncAudio,true);field.addEventListener('pointerdown',unlockRadio,true);
  function msg(t){notice=t;noticeUntil=clock+2.4;if(t.startsWith('Dispatch:'))radio.say(t.slice(10).trim(),/clear to release|fuel reserve low|load swing/i.test(t));}
  const calibration={};let controls=flightControls(field,s,msg,calibration);let controlConfig=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');
- function stop(){stopCable();radio.dispose();field.removeEventListener('pointerdown',unlockRadio,true);field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();cargoShadowMat.map.dispose();renderer.dispose();renderer.forceContextLoss?.();field.innerHTML='';field.hidden=true}
+ function stop(){window.removeEventListener('pagehide',pageHideCheckpoint);stopCable();radio.dispose();field.removeEventListener('pointerdown',unlockRadio,true);field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();cargoShadowMat.map.dispose();renderer.dispose();renderer.forceContextLoss?.();field.innerHTML='';field.hidden=true}
  function finish(ok,reason,bonus=0){
   let report=ok&&!industrial?flightReport(clock,fuel/fuelCapacity,landingSpeed,sinkRate):null;
   if(ok&&roofMission){const r=rooftopSettlement(roofState,{landedAtBase:true,errors:roofErrors});report={...report,payout:{base:r.base,optional:0,skill:r.skill,difficulty:0,total:r.total},bonus:0};bonus=0;}
@@ -481,10 +501,10 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    report={...report,seconds:Math.round(clock),fuelPercent:Math.round(100*fuel/fuelCapacity),payout,bonus:0};
    bonus=0;
   }
-  stop();events.finish(ok,reason,bonus,report)
+  clearCheckpoint();stop();events.finish(ok,reason,bonus,report)
  }
- function pause(options=false){if(paused||ended)return;paused=true;keys.clear();stopCable();yawFiltered=0;radio.silence();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(s.tiltCalibrationRequested){delete s.tiltCalibrationRequested;controls.calibrate()}const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},stop)}
- function blur(){keys.clear();pause()}function visibility(){if(document.hidden)blur()}
+ function pause(options=false){if(paused||ended)return;saveCheckpoint(true);paused=true;keys.clear();stopCable();yawFiltered=0;radio.silence();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(s.tiltCalibrationRequested){delete s.tiltCalibrationRequested;controls.calibrate()}const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},stop)}
+ function blur(){keys.clear();pause()}function visibility(){if(document.hidden){saveCheckpoint(true);blur()}}
  let crateLine=3,loweringCrate=false;
  function unloadTimber(){
   if(!aboard)return;
@@ -497,7 +517,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
 
  }
 
- function beginCargoDrop(reason,dx,dz,dy){brokenDrop={age:0,vx:dx,vz:dz,vy:dy,reason};aboard=false;rope.visible=winchHook.visible=false;hookShortcut.hidden=manualWinch.hidden=emergency.hidden=true;winch.disabled=true;stopCable();for(const b of cablePanel.querySelectorAll('button'))b.disabled=true;stressText.textContent=reason.toUpperCase();tip.textContent=reason.toUpperCase()+' · CARGO LOST';msg('Dispatch: '+reason+'. Cargo lost.');}
+ function beginCargoDrop(reason,dx,dz,dy){clearCheckpoint();brokenDrop={age:0,vx:dx,vz:dz,vy:dy,reason};aboard=false;rope.visible=winchHook.visible=false;hookShortcut.hidden=manualWinch.hidden=emergency.hidden=true;winch.disabled=true;stopCable();for(const b of cablePanel.querySelectorAll('button'))b.disabled=true;stressText.textContent=reason.toUpperCase();tip.textContent=reason.toUpperCase()+' · CARGO LOST';msg('Dispatch: '+reason+'. Cargo lost.');}
  function pickupCheck(){return slingPickup({grounded,deployed:emptyLength>.001&&emptyGoal!==0,anchor,hook,target:{x:payload.position.x,y:payload.position.y+harnessHeight,z:payload.position.z},rangeLimit:Math.min(3,pickupRadius),speed:Math.hypot(vx,vz),verticalSpeed:vy,capacity:air[2],mass:loadKg})}
  function action(k){
  if(brokenDrop)return;
@@ -527,7 +547,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    if(roofState.phase==='pickup'){payload=makeHVAC(roofState.job);loadKg=roofState.job.kg;harnessHeight=1.65+roofState.index*.18;target.x=roofState.job.pickup.x;target.z=roofState.job.pickup.z;gy=height(target.x,target.z)}
    syncAirliftHandoff();return;
   }
-  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;loadSupported=false;contactTime=0;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;roofState=rooftopAttach(roofState,{attached:true}).state;syncAirliftHandoff();return;
+  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;loadSupported=false;contactTime=0;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;roofState=rooftopAttach(roofState,{attached:true}).state;syncAirliftHandoff();saveCheckpoint(true);return;
  }
  if(timber&&k==='c'&&!paused&&!ended&&aboard){
   if(loweringCrate){loweringCrate=false;winch.textContent='Lower crate';msg('Retracting cargo cable.');return}
@@ -645,7 +665,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(gridMission&&gridContract.towerStrike(x,y-1.36,z,6.35)){finish(false,'Transmission tower strike. Climb above the structure before approach.');return}
  if(roofMission&&!gridMission&&rooftopJobs.some(j=>Math.abs(x-j.drop.x)<10&&Math.abs(z-j.drop.z)<10&&y<j.drop.y+1.36)){finish(false,'Rooftop impact. Keep the aircraft above the roof.');return}
  if(whiteout&&missionStage===0&&Math.hypot(x-ridgePass.x,z-ridgePass.z)<36&&y>height(x,z)+18){missionStage=1;beacon.position.set(target.x,gy,target.z);msg('Ridge cleared. Descend toward the climber’s narrow ledge; hold a steady hover for the winch.')}else if(whiteout&&missionStage===0&&Math.hypot(x-ridgePass.x,z-ridgePass.z)<36&&noticeUntil<=clock){msg('Climb above the crest and pass through the marked notch.')}
- const touchdownFloor=Math.hypot(x,z)<=7.5?padTop:height(x,z);if(!grounded&&y<=touchdownFloor+1.36&&vy<=0){landingSpeed=Math.hypot(vx,vz);sinkRate=-vy;if(vy<-(industrial?difficulty.landing:3.5*rules.tolerance)||landingSpeed>4*(industrial?1:rules.tolerance)){finish(false,'Terrain impact. Slow down and descend gently for a controlled touchdown.');return}const landingV=Math.abs(vy);grounded=true;y=touchdownFloor+1.36;vx=vz=vy=0;if(safeAbort({fault:activeFault,grounded,suspended:aboard&&truckMission,water:(region===2||fireMission||id===1)&&height(x,z)<-.2})){stop();events.finish(false,'Safe emergency landing. Crew and aircraft recovered; contract stood down with no mission payout.');return}if(timber){
+ const touchdownFloor=Math.hypot(x,z)<=7.5?padTop:height(x,z);if(!grounded&&y<=touchdownFloor+1.36&&vy<=0){landingSpeed=Math.hypot(vx,vz);sinkRate=-vy;if(vy<-(industrial?difficulty.landing:3.5*rules.tolerance)||landingSpeed>4*(industrial?1:rules.tolerance)){finish(false,'Terrain impact. Slow down and descend gently for a controlled touchdown.');return}const landingV=Math.abs(vy);grounded=true;y=touchdownFloor+1.36;vx=vz=vy=0;if(safeAbort({fault:activeFault,grounded,suspended:aboard&&truckMission,water:(region===2||fireMission||id===1)&&height(x,z)<-.2})){clearCheckpoint();stop();events.finish(false,'Safe emergency landing. Crew and aircraft recovered; contract stood down with no mission payout.');return}if(timber){
   if(aboard&&Math.hypot(x-camp.x,z-camp.z)<=9){
    unloadTimber();
   }else if(delivered===2&&Math.hypot(x,z)<=7.5){finish(true,'Medical supplies and shelter kits delivered. The Timberline crew is safe for the night.');return}
@@ -772,10 +792,21 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   }
  }
  field.querySelector('#stage').textContent=offshore?' · '+['PICKUP','PLATFORM DELIVERY','SHIP LANDING'][offshoreStage]:roofMission?' · '+(roofState.phase==='return'?'RETURN':(roofState.index+1)+'/3 '+(aboard?'INSTALL':'PICKUP')):timber?' · '+(delivered===2?'RETURN':aboard?'CAMP DELIVERY':delivered?'SHELTER KITS':'MEDICAL SUPPLIES'):industrial?' · '+['PICKUP','GENERATOR DELIVERY','OPTIONAL PUMP','PUMP DELIVERY','RETURN'][industrialStage]:id===7?' · '+(depotDelivered?'RETURN':aboard?'SLING TRANSIT':'VEHICLE RECOVERY'):whiteout?' · '+['RIDGE CROSSING','CLIMBER SEARCH','MEDICAL TRANSFER','OPTIONAL RESCUE','RETURN TO BASE'][missionStage]:multi?' · SITE '+(stopIndex+1)+'/'+stops.length:fireMission?' · WATER DROPS '+drops+'/'+requiredDrops:aboard?' · RETURN':hoist?' · HOISTING':' · OUTBOUND';
+ if(roofMission){
+ if(roofState.job){towerReadout.hidden=false;const drop=roofState.job.drop;craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);const harness=1.65+roofState.index*.18,vertical=anchor.y-drop.y-harness,offset=aboard?Math.hypot(slingX,slingZ):0,needed=vertical>=0?Math.hypot(vertical,offset):0;
+ towerReadout.querySelector('#towerLabel').textContent=gridMission?'TOWER '+String.fromCharCode(65+roofState.index)+' HEIGHT':'ROOF HEIGHT';
+ towerReadout.querySelector('#towerHeight').textContent=Math.round(drop.y/.3048)+' ft';
+ const line=aboard?slingLength:emptyLength,ft=m=>Math.round(m/.3048);
+ towerReadout.querySelector('#towerRelative').textContent=vertical<0?'Climb '+ft(-vertical)+' ft to saddle':needed>30?'Cable out of reach':'Cable to saddle ~'+ft(needed)+' ft'+(aboard?' · '+(needed>line?'lower ':'reel ')+ft(Math.abs(needed-line))+' ft':'');
+ }else towerReadout.hidden=true;
+ saveCheckpoint(checkpointPhase!==roofState.index+':'+roofState.phase);
+ }
  if(!mapBody.hidden)updateMap();audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0||carried>0,agl:Math.max(0,y-touchdownFloor-1.36)});try{renderer.render(scene,camera)}catch(error){if(engine.modern&&clock<2){stop();fly(id,level,air,s,events,true).catch(e=>events.finish(false,'Classic graphics could not start: '+e.message));}else{finish(false,'Graphics error. Select Classic WebGL in Settings and retry. '+(error?.message||''));}}}
  field.querySelector('#cameraView').title='Camera · '+engine.label;
  const engineBadge=document.createElement('small');engineBadge.textContent=engine.label;engineBadge.style.cssText='display:block;font-size:10px;opacity:.8';field.querySelector('.hud>div').append(engineBadge);
  if(engine.reason)msg('Graphics fallback: '+engine.label);
+ const restored=restoreCheckpoint();if(roofMission)window.addEventListener('pagehide',pageHideCheckpoint);
  if(truckMission)syncAirliftHandoff();
+ last=performance.now();if(restored){msg('Flight checkpoint restored. Resume when ready.');pause();}
  frame(last)
 }
