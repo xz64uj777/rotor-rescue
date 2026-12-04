@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';
+import {rooftopJobs,rooftopState,rooftopAttach,rooftopRelease,rooftopSettlement,roofSurface} from './rooftop-mission.mjs';
+import {loadContact} from './load-contact.mjs';
+let s=rooftopState(),errors=[];
+for(const j of rooftopJobs){assert.equal(s.phase,'pickup');assert.equal(rooftopAttach(s,{attached:false}).ok,false);s=rooftopAttach(s,{attached:true}).state;for(const bad of [{loadSupported:false},{surfaceY:0},{x:j.drop.x+j.radius+1}])assert.equal(rooftopRelease(s,{loadSupported:true,x:j.drop.x,z:j.drop.z,surfaceY:j.drop.y,...bad}).ok,false);assert.equal(roofSurface(j.drop.x,j.drop.z),j.drop.y);assert.equal(roofSurface(j.drop.x+12,j.drop.z),0);const r=rooftopRelease(s,{loadSupported:true,x:j.drop.x,z:j.drop.z,surfaceY:j.drop.y});assert.equal(r.ok,true);s=r.state;errors.push(r.error);}
+assert.equal(rooftopSettlement(s,{landedAtBase:true,errors}).total,3800);assert.equal(rooftopSettlement(s,{landedAtBase:false,errors}).total,0);
+const input={rawY:22.5,surfaceY:22.5,airSpeed:.1,swingSpeed:.1,verticalSpeed:0,dt:.1,lifted:true};let q=loadContact(input);assert.equal(q.supported,false);q=loadContact({...input,previous:q.time});assert.equal(q.supported,true);assert.equal(loadContact({...input,rawY:23,previous:q.time}).supported,false);assert.equal(loadContact({...input,airSpeed:3,previous:q.time}).supported,false);console.log('30 rooftop/contact checks passed');

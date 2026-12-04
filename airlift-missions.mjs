@@ -35,7 +35,7 @@ export function contractSettlement(base, bonus=0, report=null) {
 export function airliftDebrief(payout,mission) {
  if(!payout)return '';
  return '<p class="copy">Base contract +'+payout.base.toLocaleString()+
- '<br>'+ (mission===7?'Repair depot':'Pump recovery')+' +'+payout.optional.toLocaleString()+
+ '<br>'+ (mission===3?'Optional bonus':mission===7?'Repair depot':'Pump recovery')+' +'+payout.optional.toLocaleString()+
  '<br>Flight and placement skill +'+payout.skill.toLocaleString()+
  (payout.difficulty?'<br>Difficulty premium +'+payout.difficulty.toLocaleString():'')+'</p>';
 }

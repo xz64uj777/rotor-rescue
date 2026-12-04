@@ -74,3 +74,6 @@ export function rooftopSettlement(state,{landedAtBase=false,errors=[]}={}){
  const skill=jobs.reduce((sum,j,i)=>sum+(Number.isFinite(errors[i])&&errors[i]>=0&&errors[i]<=j.radius/2?200:0),0);
  return {base,skill,total:base+skill};
 }
+
+// Full roof is a physical surface; placement radius is independently checked by mission policy.
+export function roofSurface(x,z,ground=0){let surface=ground;for(const {drop} of rooftopJobs)if(Math.abs(x-drop.x)<=8&&Math.abs(z-drop.z)<=8)surface=Math.max(surface,drop.y);return surface;}
