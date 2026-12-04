@@ -40,3 +40,8 @@
  .flight-readouts .flight-fuel strong{font-size:13px}
  #flight .flighttip{top:108px;left:50%;transform:translateX(-50%);max-width:43%;padding:5px 8px}
 }
+
+/* Rotor30: hold-to-reel sling controls. */
+#flight .sling-panel{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:max(98px,calc(env(safe-area-inset-bottom) + 90px));display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 8px;padding:6px;background:#142a27ed;color:white;border:1px solid #ffffff55;border-radius:9px;font:600 11px system-ui;white-space:nowrap;touch-action:none}
+#flight .sling-panel[hidden]{display:none}#flight .sling-panel output{font-size:13px;color:#f8db9b;text-align:right;font-variant-numeric:tabular-nums}#flight .sling-panel>div{grid-column:1/-1;display:flex;gap:5px}#flight .sling-panel button{min-height:44px;min-width:74px;padding:5px 7px;background:#315049;color:white;border:1px solid #ffffff60;border-radius:6px;touch-action:none;font:700 12px system-ui}#flight .sling-panel button:active{background:#b65d27}
+@media(max-width:560px){#flight .sling-panel{bottom:max(108px,calc(env(safe-area-inset-bottom) + 100px));left:50%}}@media(max-height:460px) and (min-width:561px){#flight .sling-panel{bottom:80px}}
