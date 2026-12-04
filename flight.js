@@ -31,7 +31,7 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  // Blend cruise power into the upper forward range so small placement inputs stay gentle.
  const cruiseGain=precision?1:1+.45*smooth(longitudinal,.3,.9);
  const commandedForward=longitudinal*speed*cruiseGain;
- const forwardTarget=longitudinal<-.02?commandedForward:Math.max(commandedForward,Math.max(0,forward)*bankHold);
+ const forwardTarget=longitudinal<-.02?commandedForward:Math.max(commandedForward,clamp(forward,0,speed*1.45)*bankHold);
  const sideTarget=lateral*speed*(1-coordination)/norm;
  pitch+=(-clamp(forwardTarget/speed,-1,1)*((precision?5:18)*Math.PI/180)-pitch)*attitudeBlend;
  // Coordinated turn: omega = g*tan(bank)/airspeed. Fade out near hover and limit rate.
@@ -654,12 +654,20 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;craft.rotation.x=motion.pitch;
  let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*handlingLoad);if(climb>0)climb*=fault.power;climb=T.MathUtils.clamp(climb,-assist.climb,assist.climb);vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
  const carryingExternal=aboard&&truckMission&&slingLifted;
- if(moving&&(carryingExternal||precisionHover)){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,carryingExternal?loadFraction:0);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
+
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65})[weather]??.12;
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
  const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind),windAngle=id*.93+.7;
  const ridgeGust=whiteout?Math.max(0,1-Math.hypot(x-ridgePass.x,z-ridgePass.z)/105)*.42:0;const gust=(wind+missionWind+ridgeGust)*(.8+.35*Math.sin(clock*.8+id)+.22*Math.sin(clock*2.1));
- if(moving){vx+=Math.cos(windAngle)*gust*dt*3*assist.wind;vz+=Math.sin(windAngle)*gust*dt*3*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
+ // Wind contributes a bounded ground-speed offset to the control target.
+ // Apply the sling limiter last so a sustained gust cannot overpower braking each frame.
+ if(moving){
+  const drift=Math.min(4,Math.max(0,gust))*assist.wind*blend;
+  vx+=Math.cos(windAngle)*drift;
+  vz+=Math.sin(windAngle)*drift;
+  vy+=Math.min(4,wind)*.22*Math.sin(clock*1.8)*assist.wind*blend;
+ }
+ if(moving&&(carryingExternal||precisionHover)){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,carryingExternal?loadFraction:0);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
  const edgeBraking=carryingExternal?3:5;
  vx=boundaryVelocity(x,vx,world.minX,world.maxX,edgeBraking,dt);
