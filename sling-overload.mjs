@@ -1,6 +1,7 @@
 // Game balance only: rating is simulated, not a real-world sling specification.
 export function slingRating(mass,aircraftCapacity){
- return Math.max(1,Math.min(aircraftCapacity,mass*1.5));
+ // Allow normal climb acceleration; the cable rating is distinct from the aircraft's static lift limit.
+ return Math.max(1,Math.min(aircraftCapacity*1.5,mass*2.5));
 }
 export function overloadStep(previous,tensionPercent,dt,airborne=true){
  const elapsed=Math.max(0,Math.min(.1,dt));
