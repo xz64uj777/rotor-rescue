@@ -69,12 +69,12 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function ell(c,x,y,z,w,h,d,p){let m=mesh(orb,c,x,y,z,p);m.scale.set(w,h,d);return m}
  function tube(p,a,b,r,c){let v=new T.Vector3(...a),w=new T.Vector3(...b),d=w.clone().sub(v);let m=mesh(new T.CylinderGeometry(r,r,d.length(),8),c,0,0,0,p);m.position.copy(v.addScaledVector(d,.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
  let seed=152+id;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
- const world=industrial?{minX:-1520,maxX:1520,minZ:-1520,maxZ:1520,scale:.4}:{minX:-440,maxX:440,minZ:-535,maxZ:280,scale:.4};
+ const world=industrial?{minX:-1520,maxX:1520,minZ:-1520,maxZ:1520,scale:.4}:{minX:-440,maxX:440,minZ:id===0?-625:-535,maxZ:280,scale:.4};
  const plant={x:600,z:-650},pumpSite={x:622,z:-650},pumpDrop={x:27,z:0};
- const routes=[[-64,-225],[105,-245],[-80,-300],[110,-235],[-158,-340],[148,-345],[172,-340],[205,-385],[-410,-495],[350,-650]];
+ const routes=[[-10,-86],[105,-245],[-80,-300],[110,-235],[-158,-340],[148,-345],[172,-340],[205,-385],[-410,-495],[350,-650]];
  const [tx0,tz0]=routes[id]||routes[0],target={x:tx0,z:tz0},waterSource={x:-95,z:-155};
  const whiteout=id===8,ridgePass={x:-255,z:-300},aidStation={x:230,z:40},optionalRescue={x:320,z:-420};
- const earlyRoutes=[[[tx0,tz0],[145,-345]],[[tx0,tz0],[-160,-300]],[[tx0,tz0],[-145,-110]],[[tx0,tz0],[-145,-350]]];
+ const earlyRoutes=[[[tx0,tz0],[-185,-595]],[[tx0,tz0],[-160,-300]],[[tx0,tz0],[-145,-110]],[[tx0,tz0],[-145,-350]]];
  const stops=earlyRoutes[id]||[[tx0,tz0]],multi=stops.length>1,collectTogether=id===0||id===2,nightSearch=id===2;
  let stopIndex=0,delivered=0,carried=0,located=!nightSearch,missionStage=0,fuelWarning=false;
  const searchZone=()=>({x:target.x+19,z:target.z+18});
@@ -87,13 +87,18 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const baseGrade=region===3?0:region===2?3.3:6.6;
  const bump=(x,z,cx,cz,sx,sz,h)=>h*Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
  // Keep the apron wider than the pad plus a full terrain-grid diagonal.
+ const creekX=z=>-20+(z+90)*.36+12*Math.sin((z+90)*.022);
  function rawHeight(x,z){
   if(region===3)return 0;
   const broad=Math.sin(x*.012+z*.009)*5.5+Math.cos(z*.016-x*.008)*3.5;
   const rolling=Math.sin(x*.037+z*.027)*2.6+Math.cos(z*.065)*1.4;
   const hills=region===0?Math.max(0,Math.sin(x*.009-z*.014))*Math.min(16,Math.abs(x)*.055):0;
   let natural=6.8+broad+rolling+hills;
-  if(id===0)natural+=bump(x,z,-95,-238,70,105,23)+bump(x,z,130,-270,85,150,40);
+  if(id===0){
+   const valley=Math.min(1,Math.max(0,(-z-95)/490));
+   natural+=valley*24+bump(x,z,-174,-596,38,42,16);
+   if(z<-65)natural=T.MathUtils.lerp(5+valley*21,natural,T.MathUtils.smoothstep(Math.abs(x-creekX(z)),5,23));
+  }
   if(id===1)natural+=bump(x,z,155,-245,90,75,9)-bump(x,z,-80+22*Math.sin(z*.019),-155,24,195,19);
   if(id===4)natural+=bump(x,z,-220,-340,94,115,66)+bump(x,z,-85,-390,30,95,30)-bump(x,z,-105,-275,24,82,12);
   if(id===5)natural=T.MathUtils.lerp(natural,-4,1-T.MathUtils.smoothstep(Math.hypot((x-waterSource.x)/1.25,z-waterSource.z),36,58));
@@ -110,7 +115,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   const a=rawHeight(ix,iz),b=rawHeight(ix+step,iz),c=rawHeight(ix,iz+step),d=rawHeight(ix+step,iz+step);
   return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
  }
- const terrain=new T.PlaneGeometry(industrial?3200:1280,industrial?3200:1280,industrial?400:320,industrial?400:320);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(region===3?(Math.abs(x%48)<5||Math.abs(z%48)<5?0x545b60:0x96958a):h<-.2&&(region===2||fireMission||id===1)?0x27677d:id===4&&h>38?0xc8d5dc:id===4&&h>24?0x78828b:fireMission&&Math.hypot(x-target.x,z-target.z)<33?0x51463b:region===2?0xb5aa7a:region===1?0x66855a:0x8c9975);const variation=.94+.055*Math.sin(x*.045+z*.018)+.045*Math.cos(z*.071-x*.024)+rand()*.035;col.multiplyScalar(variation);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();const terrainMat=new T.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:.96,map:groundTex});const groundMesh=new T.Mesh(terrain,terrainMat);groundMesh.receiveShadow=true;scene.add(groundMesh);
+ const terrain=new T.PlaneGeometry(industrial?3200:1280,industrial?3200:1280,industrial?400:320,industrial?400:320);terrain.rotateX(-Math.PI/2);let pos=terrain.attributes.position,cols=[];const col=new T.Color();for(let i=0;i<pos.count;i++){let x=pos.getX(i),z=pos.getZ(i),h=height(x,z);pos.setY(i,h);col.set(id===0&&z<-65&&Math.abs(x-creekX(z))<5.5?0x4196aa:region===3?(Math.abs(x%48)<5||Math.abs(z%48)<5?0x545b60:0x96958a):h<-.2&&(region===2||fireMission||id===1)?0x27677d:id===4&&h>38?0xc8d5dc:id===4&&h>24?0x78828b:fireMission&&Math.hypot(x-target.x,z-target.z)<33?0x51463b:region===2?0xb5aa7a:region===1?0x66855a:0x8c9975);const variation=.94+.055*Math.sin(x*.045+z*.018)+.045*Math.cos(z*.071-x*.024)+rand()*.035;col.multiplyScalar(variation);cols.push(col.r,col.g,col.b)}terrain.setAttribute('color',new T.Float32BufferAttribute(cols,3));terrain.computeVertexNormals();const terrainMat=new T.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:.96,map:groundTex});const groundMesh=new T.Mesh(terrain,terrainMat);groundMesh.receiveShadow=true;scene.add(groundMesh);
  // Irregular rock faces share a single draw call across the mountain range.
  const ridgePositions=[],ridgeColors=[];
  const ridgeClusters=region===0?[[-475,-330],[-460,145],[165,-520],[430,-250]]:region===1?[[-490,-260],[320,-520]]:region===2?[[-485,-300],[-460,190]]:[];
@@ -130,7 +135,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }
  const ridges=new T.BufferGeometry();ridges.setAttribute('position',new T.Float32BufferAttribute(ridgePositions,3));ridges.setAttribute('color',new T.Float32BufferAttribute(ridgeColors,3));ridges.computeVertexNormals();scene.add(new T.Mesh(ridges,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})));
  // Instance the forest canopy to keep the scene inexpensive on touch devices.
- const trees=[],blocks=[];for(let i=0;i<(region===3?1250:2500);i++){let x=(rand()-.5)*780,z=(rand()-.55)*770;if(Math.hypot(x,z)<25||industrial&&Math.hypot(x-pumpDrop.x,z-pumpDrop.z)<22||Math.hypot(x-target.x,z-target.z)<(fireMission?34:roofMission||truckMission?24:id<4?17:10)||whiteout&&Math.hypot(x-aidStation.x,z-aidStation.z)<24||multi&&reserved(x,z)||id<4&&Math.abs(x)<13&&z<25&&z>target.z-22||region===2&&(x>24||height(x,z)<0)||fireMission&&height(x,z)<1)continue;let h=3+rand()*8;if(region===3){if(i%9===0){x=Math.round(x/24)*24;z=Math.round(z/24)*24;if(Math.abs(x)>20&&!(id===7&&Math.hypot(x-depot.x,z-depot.z)<25)&&!(multi&&reserved(x,z))&&!blocks.some(b=>b.x===x&&b.z===z))blocks.push({x,z,h:h*1.8})}}else trees.push({x,z,h})}
+ const trees=[],blocks=[];for(let i=0;i<(region===3?1250:2500);i++){let x=(rand()-.5)*780,z=(rand()-.55)*770;if((id===0&&z<-65&&Math.abs(x-creekX(z))<11)||Math.hypot(x,z)<25||industrial&&Math.hypot(x-pumpDrop.x,z-pumpDrop.z)<22||Math.hypot(x-target.x,z-target.z)<(fireMission?34:roofMission||truckMission?24:id<4?17:10)||whiteout&&Math.hypot(x-aidStation.x,z-aidStation.z)<24||multi&&reserved(x,z)||id<4&&Math.abs(x)<13&&z<25&&z>target.z-22||region===2&&(x>24||height(x,z)<0)||fireMission&&height(x,z)<1)continue;let h=3+rand()*8;if(region===3){if(i%9===0){x=Math.round(x/24)*24;z=Math.round(z/24)*24;if(Math.abs(x)>20&&!(id===7&&Math.hypot(x-depot.x,z-depot.z)<25)&&!(multi&&reserved(x,z))&&!blocks.some(b=>b.x===x&&b.z===z))blocks.push({x,z,h:h*1.8})}}else trees.push({x,z,h})}
  if(whiteout){for(const deg of [5,90,140,190,240,285,330]){const a=deg*Math.PI/180,r=9.7+rand()*1.1,tx=target.x+Math.cos(a)*r,tz=target.z+Math.sin(a)*r;trees.push({x:tx,z:tz,h:7.5+rand()*3.5})}}
  const dummy=new T.Object3D();for(let j=0;j<2;j++){let inst=new T.InstancedMesh(pine,mat(j?0x3e6859:0x355c4d),trees.length);trees.forEach(({x,z,h},i)=>{dummy.position.set(x,height(x,z)+h*(j?.68:.43),z);dummy.scale.set(h*(j?.23:.32),h*(j?.65:.8),h*(j?.23:.32));dummy.rotation.set(0,0,0);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);inst.setColorAt(i,new T.Color().setHSL(.27+vr()*.08,.13+vr()*.13,.64+vr()*.32))});scene.add(inst)}
  if(trees.length){const trunks=new T.InstancedMesh(new T.CylinderGeometry(.19,.3,1,6),mat(0x6d5240),trees.length);const third=new T.InstancedMesh(pine,mat(id===4?0xa1b5b3:0x466c49),trees.length);trees.forEach(({x,z,h},i)=>{const g=height(x,z);dummy.rotation.set(0,vr()*6.28,0);dummy.position.set(x,g+h*.24,z);dummy.scale.set(h*.45,h*.48,h*.45);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.set(x,g+h*.83,z);dummy.scale.set(h*.14,h*.39,h*.14);dummy.updateMatrix();third.setMatrixAt(i,dummy.matrix)});detail.add(trunks,third)}
@@ -170,10 +175,19 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  for(let j=0;j<5;j++)box(0xd9c99a,-13,baseGrade+.08,-7-j*2,.16,.04,1.1,detail);
  for(let z of [-2.5,0,2.5])box(0x345360,-9.46,baseGrade+3.7,z,.08,.82,1.1);
  box(0x5d6c65,-9.44,baseGrade+1.4,0,.09,2.25,1.25);
+ if(id===0){
+  const sx=12,sz=-87,g=height(sx,sz);
+  box(0xa46d45,sx,g+2,sz,7,4,6);
+  box(0xb83c29,sx,g+4.2,sz,8,.6,7);
+  for(const dx of [-2,2])box(0xb4d6dc,sx+dx,g+2.4,sz+3.05,1.3,1.1,.15);
+  tube(scene,[sx+5,g,sz],[sx+5,g+10,sz],.18,0xc6c6ba);
+  box(0xffa42d,sx+6.3,g+9,sz,2.7,1.2,.15);
+  blocks.push({x:sx,z:sz,h:g+4.5});
+ }
  let gy=boatMission?1.4:roofMission?22.5:height(target.x,target.z);
  if(whiteout){const y=height(aidStation.x,aidStation.z);const pad=mesh(new T.CylinderGeometry(8,8,.22,32),0x536360,aidStation.x,y+.11,aidStation.z);pad.receiveShadow=true;const ring=mesh(new T.RingGeometry(6.2,6.55,48),0xe6e4cc,aidStation.x,y+.24,aidStation.z);ring.rotation.x=-Math.PI/2;box(0x8a775f,aidStation.x-11,y+2,aidStation.z,5,4,7);box(0x536360,aidStation.x-11,y+4.1,aidStation.z,5.3,.3,7.3);}
  if(roofMission){for(const [rx,rz] of stops){box(0x7a8990,rx,11,rz,18,22,18);box(0xced1cc,rx,22.25,rz,18.4,.5,18.4);blocks.push({x:rx,z:rz,h:22.5,roof:true});for(let j=-6;j<=6;j+=4){box(0x354c58,rx+j,15,rz+9.02,2,4,.1)}for(const dx of [-7,7])for(const dz of [-7,7]){const lamp=ell(0xffd476,rx+dx,22.7,rz+dz,.18,.15,.18);lamp.material=new T.MeshBasicMaterial({color:0xffd476})}}}
- if(id===0||nightSearch){for(const [sx,sz] of stops){const bx=sx-9,bz=sz+5,g=height(bx,bz);const tent=mesh(new T.ConeGeometry(1.7,1.5,3),id===0?0xc78a36:0x7a5943,bx,g+.75,bz);tent.rotation.y=.5;for(let j=0;j<3;j++)box(0x706955,bx+j*.45,g+.17,bz+2,.35,.34,.6)}}
+ if(id===0||nightSearch){for(const [sx,sz] of stops){const bx=sx-9,bz=sz+5,g=height(bx,bz);const tent=mesh(new T.ConeGeometry(1.7,1.5,3),id===0?0xff8c37:0x7a5943,bx,g+.75,bz);tent.rotation.y=.5;for(let j=0;j<3;j++)box(0x706955,bx+j*.45,g+.17,bz+2,.35,.34,.6)}}
  let boat=null;if(boatMission){boat=new T.Group();scene.add(boat);ell(0x243e54,0,.1,0,2.9,1,6,boat);box(0xf3eee0,0,.8,0,4.2,.5,8.4,boat);box(0xca4d31,0,1.8,2.5,2.7,1.6,2.5,boat);box(0x244955,0,2.0,1.21,2.3,.65,.08,boat);boat.position.set(target.x,0,target.z)}
  let payload=new T.Group();scene.add(payload);payload.position.set(target.x,gy,target.z);
  if(fireMission){payload.visible=false}
@@ -245,7 +259,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function applyQuality(){quality=qualityLevels[s.graphics]||qualityLevels.High;renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));const useShadow=quality.shadow>0;if(renderer.shadowMap)renderer.shadowMap.enabled=useShadow;sun.castShadow=useShadow;if(useShadow&&sun.shadow.mapSize.x!==quality.shadow){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(quality.shadow,quality.shadow)}terrainMat.map=quality.detail?groundTex:null;terrainMat.needsUpdate=true;detail.visible=quality.detail>=1;ultraDetail.visible=quality.detail>=3;craftDetails.visible=quality.detail>=1;rotorDiscs.forEach(o=>o.visible=quality.detail>=1);clouds.visible=quality.detail>=1;scene.traverse(o=>{if(o.isMesh&&o.material)o.material.needsUpdate=true});applyWeather()}
  applyQuality();
  const hoistDuration=[3.5,4,4.5,4,6,1,6,7][id]||4, pickupRadius=([7,7,6,5,4,11,5,6][id]||6)*rules.tolerance;
- const fuelCapacity=industrial?air[1]*3.5+s.upgrade*20:whiteout?air[1]*2.5+s.upgrade*20:air[1]+s.upgrade*20,fuelBurnScale=industrial?difficulty.burn:whiteout?.85:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ const fuelCapacity=industrial?air[1]*3.5+s.upgrade*20:whiteout?air[1]*2.5+s.upgrade*20:air[1]+s.upgrade*20,fuelBurnScale=id===0?.58:industrial?difficulty.burn:whiteout?.85:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
  const keys=new Set(),tip=field.querySelector('.flighttip'),speedReadout=field.querySelector('#flightGroundSpeed'),altReadout=field.querySelector('#flightAltitude'),fuelReadout=field.querySelector('#flightFuel'),headingReadout=field.querySelector('#flightHeading'),windReadout=field.querySelector('#flightWind');const audio=createRotorAudio(s.craft);const radio=createDispatchRadio(()=>s.audio&&s.radioVoice!==false&&!paused&&!ended);
  const speaker=field.querySelector('#flightSoundToggle');
  function syncAudio(){radio.sync();
@@ -410,12 +424,12 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(cableDown&&!hoist){
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);const cableLength=Math.min(25,Math.max(1,y-height(x,z)-1));hook.copy(anchor);hook.y-=cableLength;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
   const pickupPoint=nightSearch?searchZone():target,distToPerson=Math.hypot(x-pickupPoint.x,z-pickupPoint.z),abovePerson=y-gy,stageAllowsPickup=!whiteout||missionStage===1||missionStage===3,tooHigh=abovePerson>(id===4?12:16),tooLow=abovePerson<3,steady=Math.hypot(vx,vz)<=2.5&&Math.abs(vy)<=2;
-  if(stageAllowsPickup&&(!nightSearch||located)&&distToPerson<=pickupRadius&&!tooHigh&&!tooLow&&steady&&(carried+1)*loadKg<=air[2]){hoist=hoistDuration;pickupStart.copy(payload.position);msg('Pickup zone reached. Survivor secured; winch retracting.');}
+  if(stageAllowsPickup&&(!nightSearch||located)&&distToPerson<=(id===0&&stopIndex===0?pickupRadius*1.65:pickupRadius)&&!tooHigh&&!tooLow&&steady&&(carried+1)*loadKg<=air[2]){hoist=hoistDuration;pickupStart.copy(payload.position);msg('Pickup zone reached. Survivor secured; winch retracting.');}
  }
  if(hoist){hoist=Math.max(0,hoist-dt);const t=T.MathUtils.smoothstep(1-hoist/hoistDuration,0,1);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
   payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,anchor.y-harnessHeight-.15,t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
-  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent='Winch';if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg('Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.')}else{aboard=true;beacon.visible=true;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}
+  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent='Winch';if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Follow the blue creek uphill. Their partner is on the ledge above the bend.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}
  }if(aboard&&truckMission){
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
  cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=Math.hypot(loadX,loadZ)<=7.5?padTop:height(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ));cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
