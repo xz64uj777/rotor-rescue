@@ -59,6 +59,6 @@ export function airliftGuidance(phase,{distanceFt,dir,aboard=false,lifted=false,
  if(aboard&&releaseReady)return 'Load supported · RELEASE now';
  if(phase.key==='vehicleTransit')return route+' · Lower and release at depot (+350 CR), or deliver at base';
  if(phase.key==='generatorTransit'||phase.key==='pumpTransit')return route+' · Lower gently · Swing '+swing+'° · '+loadLb+' lb';
- if(phase.key==='optionalPump')return route+' · Attach at 25–52 ft or tap Skip pump';
- return (grounded?'Lift off · ':'')+route+' · Attach at 25–52 ft';
+ if(phase.key==='optionalPump')return route+' · Align hook within 98 ft cable reach or tap Skip pump';
+ return (grounded?'Lift off · ':'')+route+' · Align hook within 98 ft cable reach';
 }

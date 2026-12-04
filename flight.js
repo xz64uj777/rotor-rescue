@@ -1,10 +1,11 @@
+import {slingPickup} from './sling-pickup.mjs?v=rotor51b';
 import * as roofContract from './rooftop-mission.mjs?v=rotor42';
 import * as gridContract from './grid-mission.mjs?v=rotor49';
 import {aircraftPerformance} from './aircraft-upgrades.mjs?v=rotor50';
 import {weatherPlan,forecastFactor,faultPlan,faultEffects,safeAbort} from './flight-systems.mjs?v=rotor51';
 import {loadContact} from './load-contact.mjs?v=rotor42';
 import {difficulties,flightReport} from './contracts.js';
-import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs';
+import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs?v=rotor51b';
 import {platform,shoreCargo,shipPose,shipDeck,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48c';
 import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
 import {yawCommand,precisionProfile,slingStress} from './flight-assist.js?v=rotor33';
@@ -497,6 +498,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }
 
  function beginCargoDrop(reason,dx,dz,dy){brokenDrop={age:0,vx:dx,vz:dz,vy:dy,reason};aboard=false;rope.visible=winchHook.visible=false;hookShortcut.hidden=manualWinch.hidden=emergency.hidden=true;winch.disabled=true;stopCable();for(const b of cablePanel.querySelectorAll('button'))b.disabled=true;stressText.textContent=reason.toUpperCase();tip.textContent=reason.toUpperCase()+' · CARGO LOST';msg('Dispatch: '+reason+'. Cargo lost.');}
+ function pickupCheck(){return slingPickup({grounded,deployed:emptyLength>.001&&emptyGoal!==0,anchor,hook,target:{x:payload.position.x,y:payload.position.y+harnessHeight,z:payload.position.z},rangeLimit:Math.min(3,pickupRadius),speed:Math.hypot(vx,vz),verticalSpeed:vy,capacity:air[2],mass:loadKg})}
  function action(k){
  if(brokenDrop)return;
  if(truckMission&&k==='r'){
@@ -508,16 +510,12 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   return;
  }
  if(truckMission&&k==='c'&&!paused&&!ended&&!aboard&&!currentAirliftPhase().returning){
-  if(grounded){msg('Take off before attaching cargo.');return}
-  if(emptyLength<=.001||emptyGoal===0){msg('Lower the hook using the separate winch button first.');return}
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
-  const hookY=hook.y;
-  if(Math.hypot(hook.x-payload.position.x,hook.z-payload.position.z)>Math.min(3,pickupRadius)||Math.abs(hookY-payload.position.y-harnessHeight)>2.5){msg('Line up the visible hook with the cargo attachment point. Adjust the reel as needed.');return}
+  const check=pickupCheck();if(!check.ready){msg(check.reason+'.');return}
  }
  if(offshore&&k==='c'&&!paused&&!ended){
  if(offshoreStage===2)return;
  if(aboard){if(!platformRelease(loadSupported,payload.position.x,payload.position.z,contactSurface)){msg('Dispatch: settle the load inside the marked platform circle.');return}aboard=false;stopCable();stressSmooth=0;rope.visible=winchHook.visible=false;cablePanel.hidden=true;offshoreStage=2;releaseReady=false;syncAirliftHandoff();return}
- const above=y-gy;if(above<7.5||above>16||Math.hypot(vx,vz)>2.5||Math.abs(vy)>1.5){msg('Dispatch: steady hover 25–52 ft above the equipment.');return}
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;loadSupported=false;contactTime=0;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;offshoreStage=1;syncAirliftHandoff();return;
  }
  if(roofMission&&k==='c'&&!paused&&!ended){
@@ -529,9 +527,6 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    if(roofState.phase==='pickup'){payload=makeHVAC(roofState.job);loadKg=roofState.job.kg;harnessHeight=1.65+roofState.index*.18;target.x=roofState.job.pickup.x;target.z=roofState.job.pickup.z;gy=height(target.x,target.z)}
    syncAirliftHandoff();return;
   }
-  const p=roofState.destination,above=y-height(p.x,p.z);
-  if(grounded||Math.hypot(x-p.x,z-p.z)>Math.min(5,difficulty.pickup)||above<7.5||above>16||Math.hypot(vx,vz)>2.5||Math.abs(vy)>1.5){msg(gridMission?'Dispatch: hover directly above the tower module at 25–52 ft and hold steady.':'Dispatch: hover directly above the HVAC unit at 25–52 ft and hold steady.');return}
-  if(loadKg>air[2]){msg('Dispatch: aircraft lift capacity exceeded.');return}
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;loadSupported=false;contactTime=0;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;roofState=rooftopAttach(roofState,{attached:true}).state;syncAirliftHandoff();return;
  }
  if(timber&&k==='c'&&!paused&&!ended&&aboard){
@@ -543,7 +538,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(timber&&delivered===2)return;
  if(industrial&&k==='c'&&!paused&&!ended){
  if(aboard){const p=objective(),error=Math.hypot(payload.position.x-p.x,payload.position.z-p.z);if(!releaseReady||error>difficulty.placement){msg('Dispatch: steady the load on the marked platform before release.');return}aboard=false;stopCable();stressSmooth=0;cablePanel.hidden=true;rope.visible=false;slingLifted=false;releaseReady=false;approachCalled=false;payload.position.y=height(payload.position.x,payload.position.z);if(industrialStage===1){precisionError=error;industrialStage=2;loadKg=280;harnessHeight=1.15;payload=new T.Group();scene.add(payload);payload.position.set(pumpSite.x,height(pumpSite.x,pumpSite.z),pumpSite.z);box(0x53605b,0,.14,0,2.2,.28,2.6,payload);ell(0x388785,0,.67,0,.8,.56,1,payload);box(0x777b70,0,.65,1,1,.75,.65,payload);gy=height(pumpSite.x,pumpSite.z);syncAirliftHandoff()}else{industrialStage=4;optionalDone=true;syncAirliftHandoff('Dispatch: pump received. Return to the helipad and land.')}return}
- if(industrialStage!==0&&industrialStage!==2)return;const p=objective(),above=y-height(p.x,p.z);if(Math.hypot(x-p.x,z-p.z)>difficulty.pickup){msg('Dispatch: position directly above the marked load.');return}if(above<7.5||above>16||Math.hypot(vx,vz)>2.5||Math.abs(vy)>1.5){msg('Dispatch: steady hover at 25–52 ft above cargo.');return}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;skipPump.hidden=true;industrialStage=industrialStage===0?1:3;syncAirliftHandoff();return
+ if(industrialStage!==0&&industrialStage!==2)return;craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;skipPump.hidden=true;industrialStage=industrialStage===0?1:3;syncAirliftHandoff();return
  }
 
  if(paused||ended)return;
@@ -562,11 +557,6 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   else{waterLoaded=false;bucket.visible=false;dropFx=1.35;spray.position.set(x,y-3,z);spray.visible=true;drops++;flames.scale.setScalar(Math.max(.1,1-drops/requiredDrops));if(drops>=requiredDrops){aboard=true;flames.visible=false;beacon.position.set(0,baseY+.3,0);winch.textContent='Fire out';msg('Fire extinguished. Return to base.')}else{winch.textContent='Fill bucket';beacon.position.set(waterSource.x,0,waterSource.z);msg('Fire reduced. Refill the bucket.')}}return
  }
  if(truckMission){
-  const obj=objective(),above=y-gy;
-  if(Math.hypot(x-obj.x,z-obj.z)>pickupRadius){msg('Fly over the utility vehicle.');return}
-  if(above<7.5||above>16){msg('Hover 25–52 ft above the vehicle to attach the sling.');return}
-  if(Math.hypot(vx,vz)>2.5||Math.abs(vy)>2){msg('Slow to a steady hover.');return}
-  if((carried+1)*loadKg>air[2]){msg('Load exceeds aircraft capacity. Equip a heavier aircraft.');return}
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);slingLifted=false;emptyLength=0;emptyGoal=null;stopCable();aboard=true;rope.visible=true;syncAirliftHandoff();return
  }
  if(nightSearch&&!located)msg('Winch deployed. Locate the survivor with your searchlight before they can be picked up.');
@@ -699,7 +689,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    if(out){emptySwing=stepSling(emptySwing,emptyLength,dt,vx-previousVx,vz-previousVz,1.8,.48);hook.copy(anchor);hook.x+=emptySwing.x;hook.z+=emptySwing.z;hook.y=Math.min(anchor.y,Math.max(supportSurface(hook.x,hook.z)+.18,anchor.y-Math.sqrt(Math.max(0,emptyLength*emptyLength-emptySwing.x*emptySwing.x-emptySwing.z*emptySwing.z))));winchHook.position.copy(hook);cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());}
    if(!out)emptySwing={x:0,z:0,vx:0,vz:0};emergency.hidden=true;emergencyUntil=0;
    cableDisplay.textContent=Math.round(emptyLength/.3048)+' ft / 98 ft';clearanceText.textContent=out?'Hook clearance '+Math.max(0,Math.round((hook.y-supportSurface(hook.x,hook.z))/.3048))+' ft':'Hook stowed';stressBar.value=0;stressText.textContent='0% · No load';stressText.style.color='#b7f0c5';
-   const phase=currentAirliftPhase();winch.textContent=phase.action;
+   const phase=currentAirliftPhase();const pickup=out&&!phase.returning?pickupCheck():null;winch.textContent=pickup?.ready?'Attach now':phase.action;
    manualWinch.hidden=false;manualWinch.textContent=emptyGoal===0?'Lower hook':out||emptyGoal!==null?'Stow hook':'Lower hook';
    manualWinch.setAttribute('aria-label',emptyGoal===0||!out&&emptyGoal===null?'Lower empty hook':'Stow empty hook');
   }
@@ -758,10 +748,11 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const nav=nightSearch&&!located&&!aboard?searchZone():beacon.position,tx=nav.x-x,tz=nav.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
  const bearing=(Math.atan2(-Math.cos(windAngle),Math.sin(windAngle))*180/Math.PI+360)%360,windFrom=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8],windArrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing/45)+4)%8];
  speedReadout.textContent=groundSpeed+' mph';altReadout.textContent=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048))+' ft';fuelReadout.textContent=(Math.ceil(fuel/3.785411784*10)/10).toFixed(1)+' gal';headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';windReadout.textContent='WIND '+windFrom+' '+(Math.round(bearing)%360)+'° '+windArrow+' '+Math.round(gust*7/1.609344)+' mph';
- tip.textContent=noticeUntil>clock?notice:whiteout&&missionStage===0?(Math.hypot(x-ridgePass.x,z-ridgePass.z)<36?'Climb above the ridge crest to pass through the notch':dir+' Ridge pass · '+Math.round(dist/.3048)+' ft'):whiteout&&missionStage===4?'Return to base · '+dir+' '+Math.round(dist/.3048)+' ft':whiteout&&missionStage===2?(dist<12?'Land at the mountain aid station to transfer the patient':dir+' Aid station · '+Math.round(dist/.3048)+' ft · land to transfer'):whiteout&&missionStage===3&&!aboard?(dist<14?'Optional rescue · hold a steady hover and winch, or return to base to stand down':dir+' Optional rescue · '+Math.round(dist/.3048)+' ft · or return to base'):nightSearch&&!located&&!aboard&&!grounded?'Search area '+(stopIndex+1)+'/'+stops.length+' · '+dir+' '+Math.round(dist/.3048)+' ft · sweep low with searchlight':cableDeploy?'Winch lowering · hold position':cableDown?'Winch down · '+Math.round(Math.hypot(x-(nightSearch?searchZone().x:target.x),z-(nightSearch?searchZone().z:target.z)))+' m · hold steady in pickup zone':hoist?'Hoisting '+Math.round(loadKg/.45359237)+' lb · maintain clearance':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):aboard?(dist<8?'Slow down and gently descend onto the helipad':dir+' Base helipad · '+Math.round(dist/.3048)+' ft'):fireMission?(waterLoaded?'Fire '+drops+'/'+requiredDrops+' · '+dir+' '+Math.round(dist/.3048)+' ft · Drop water at 26–79 ft':'Lake · '+dir+' '+Math.round(dist/.3048)+' ft · Fill bucket at 10–52 ft'):dist<pickupRadius?(truckMission&&y-gy<7.5?'Climb to 25–52 ft to attach sling':y-gy>16?'Descend below 52 ft above target':y-gy<3?'Climb above the target':(cargoMission?'Use Cargo (C)':'Use Winch (R)')+' · '+Math.round(loadKg/.45359237)+' lb'):dir+' '+(boatMission?'Moving rescue boat':roofMission?'Rooftop pickup':truckMission?'Utility vehicle':'Pickup beacon')+' · '+Math.round(dist/.3048)+' ft';
+ tip.textContent=noticeUntil>clock?notice:whiteout&&missionStage===0?(Math.hypot(x-ridgePass.x,z-ridgePass.z)<36?'Climb above the ridge crest to pass through the notch':dir+' Ridge pass · '+Math.round(dist/.3048)+' ft'):whiteout&&missionStage===4?'Return to base · '+dir+' '+Math.round(dist/.3048)+' ft':whiteout&&missionStage===2?(dist<12?'Land at the mountain aid station to transfer the patient':dir+' Aid station · '+Math.round(dist/.3048)+' ft · land to transfer'):whiteout&&missionStage===3&&!aboard?(dist<14?'Optional rescue · hold a steady hover and winch, or return to base to stand down':dir+' Optional rescue · '+Math.round(dist/.3048)+' ft · or return to base'):nightSearch&&!located&&!aboard&&!grounded?'Search area '+(stopIndex+1)+'/'+stops.length+' · '+dir+' '+Math.round(dist/.3048)+' ft · sweep low with searchlight':cableDeploy?'Winch lowering · hold position':cableDown?'Winch down · '+Math.round(Math.hypot(x-(nightSearch?searchZone().x:target.x),z-(nightSearch?searchZone().z:target.z)))+' m · hold steady in pickup zone':hoist?'Hoisting '+Math.round(loadKg/.45359237)+' lb · maintain clearance':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):aboard?(dist<8?'Slow down and gently descend onto the helipad':dir+' Base helipad · '+Math.round(dist/.3048)+' ft'):fireMission?(waterLoaded?'Fire '+drops+'/'+requiredDrops+' · '+dir+' '+Math.round(dist/.3048)+' ft · Drop water at 26–79 ft':'Lake · '+dir+' '+Math.round(dist/.3048)+' ft · Fill bucket at 10–52 ft'):dist<pickupRadius?(truckMission?'Align the hook with cargo':y-gy>16?'Descend below 52 ft above target':y-gy<3?'Climb above the target':(cargoMission?'Use Cargo (C)':'Use Winch (R)')+' · '+Math.round(loadKg/.45359237)+' lb'):dir+' '+(boatMission?'Moving rescue boat':roofMission?'Rooftop pickup':truckMission?'Utility vehicle':'Pickup beacon')+' · '+Math.round(dist/.3048)+' ft';
  if(offshore&&noticeUntil<=clock){const d=objective(),ft=Math.round(Math.hypot(x-d.x,z-d.z)/.3048);tip.textContent=(offshoreStage===0?'Shore equipment · lower hook and attach':offshoreStage===1?releaseReady?'Equipment supported · RELEASE now':'Offshore platform · '+Math.round(loadClearance/.3048)+' ft clearance':'Moving ship · match deck motion and land')+' · '+dir+' '+ft+' ft';}
- else if(roofMission&&noticeUntil<=clock){const d=objective(),distFt=Math.round(Math.hypot(x-d.x,z-d.z)/.3048);tip.textContent=roofState.phase==='return'?'Return to base · '+dir+' '+distFt+' ft · Land safely':roofState.phase==='pickup'?'Unit '+(roofState.index+1)+'/3 · Staging yard · '+dir+' '+distFt+' ft · Attach at 25–52 ft':!slingLifted?(gridMission?'Climb vertically to lift the tower module':'Climb vertically to lift the HVAC unit'):releaseReady?'Load supported · RELEASE now':roofState.marker+' · '+dir+' '+distFt+' ft · '+Math.round(loadClearance/.3048)+' ft clearance';}
+ else if(roofMission&&noticeUntil<=clock){const d=objective(),distFt=Math.round(Math.hypot(x-d.x,z-d.z)/.3048);tip.textContent=roofState.phase==='return'?'Return to base · '+dir+' '+distFt+' ft · Land safely':roofState.phase==='pickup'?'Unit '+(roofState.index+1)+'/3 · Staging yard · '+dir+' '+distFt+' ft · Align hook · up to 98 ft cable':!slingLifted?(gridMission?'Climb vertically to lift the tower module':'Climb vertically to lift the HVAC unit'):releaseReady?'Load supported · RELEASE now':roofState.marker+' · '+dir+' '+distFt+' ft · '+Math.round(loadClearance/.3048)+' ft clearance';}
  else if(truckMission&&noticeUntil<=clock){const d=objective(),distanceFt=Math.round(Math.hypot(x-d.x,z-d.z)/.3048),swing=Math.round(Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(1,slingLength)))*180/Math.PI);tip.textContent=airliftGuidance(currentAirliftPhase(),{distanceFt,dir,aboard,lifted:slingLifted,releaseReady:industrial&&releaseReady,swing,loadLb:Math.round(loadKg/.45359237),grounded})}
+ if(truckMission&&!aboard&&!currentAirliftPhase().returning&&emptyLength>.001&&noticeUntil<=clock){const p=pickupCheck();if(p.ready)tip.textContent='HOOK READY · Tap Attach now';else if(Math.hypot(x-payload.position.x,z-payload.position.z)<25)tip.textContent=p.reason+' · Hook offset '+Math.round(p.horizontal/.3048)+' ft';}
  if(multi&&noticeUntil<=clock)tip.textContent=(collectTogether?'Aboard '+carried: 'Delivered '+delivered)+'/'+stops.length+' · '+tip.textContent;
  if(timber&&noticeUntil<=clock&&!hoist&&!cableDeploy&&!cableDown){
   const place=delivered===2?'Base':aboard?'Ranger hut':delivered?'Upstream cache':'Trail depot';
