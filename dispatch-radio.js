@@ -1,4 +1,18 @@
-export function createDispatchRadio(isEnabled,env=globalThis){
+export function selectDispatchVoice(voices,preferred=''){
+ const english=voices.filter(v=>/^en(?:[-_]|$)/i.test(v.lang||''));
+ const exact=english.find(v=>v.voiceURI===preferred);
+ if(exact)return exact;
+ const rank=v=> (/natural|neural|premium|enhanced|online|wavenet/i.test(v.name)?100:0)+(/google/i.test(v.name)?30:0)+(/^en[-_]US$/i.test(v.lang)?12:0)+(v.default?3:0)+(!v.localService?2:0);
+ return english.slice().sort((a,b)=>rank(b)-rank(a))[0];
+}
+export function dispatchUtterance(text,env=globalThis,preferred=''){
+ const u=new env.SpeechSynthesisUtterance(text);
+ u.lang='en-US';u.rate=.92;u.pitch=1;u.volume=.88;
+ const voice=selectDispatchVoice(env.speechSynthesis?.getVoices?.()||[],preferred);
+ if(voice){u.voice=voice;u.lang=voice.lang;}
+ return u;
+}
+export function createDispatchRadio(isEnabled,env=globalThis,getVoice=()=> ''){
  const synth=env.speechSynthesis,Utterance=env.SpeechSynthesisUtterance;
  let unlocked=false,active=null,pending=null,closed=false;
  const heard=new Map();
@@ -6,10 +20,7 @@ export function createDispatchRadio(isEnabled,env=globalThis){
   if(closed||!unlocked||!isEnabled()||active||!pending||!synth||!Utterance)return;
   const cue=pending;pending=null;
   try{
-   const u=new Utterance(cue.text);u.lang='en-US';u.rate=.96;u.pitch=.85;u.volume=.88;
-   const voices=synth.getVoices?.()||[];
-   const voice=voices.find(v=>v.localService&&/^en-US$/i.test(v.lang))||voices.find(v=>v.localService&&/^en/i.test(v.lang))||voices.find(v=>/^en-US$/i.test(v.lang));
-   if(voice)u.voice=voice;
+   const u=dispatchUtterance(cue.text,env,getVoice());
    active=u;const done=()=>{if(active===u){active=null;pump()}};u.onend=done;u.onerror=done;synth.speak(u);
   }catch{active=null;}
  }

@@ -10,7 +10,7 @@ import {platform,shoreCargo,shipPose,shipDeck,insideDeck,offshoreSurface,platfor
 import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
 import {yawCommand,precisionProfile,slingStress} from './flight-assist.js?v=rotor33';
 import {adjustCable} from './sling-cable.js?v=rotor50';
-import {createDispatchRadio} from './dispatch-radio.js?v=rotor30';
+import {createDispatchRadio} from './dispatch-radio.js?v=rotor51e';
 import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=flight-refinement1';
@@ -406,7 +406,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  checkpointAt=clock;checkpointPhase=roofState.index+':'+roofState.phase;saveIndicator.textContent='FLIGHT RESTORED';return true;
  }
  const pageHideCheckpoint=()=>saveCheckpoint(true);
- const keys=new Set(),tip=field.querySelector('.flighttip'),winchStatus=field.querySelector('#winchStatus'),speedReadout=field.querySelector('#flightGroundSpeed'),altReadout=field.querySelector('#flightAltitude'),fuelReadout=field.querySelector('#flightFuel'),headingReadout=field.querySelector('#flightHeading'),windReadout=field.querySelector('#flightWind');const faultNotice=document.createElement('div');faultNotice.hidden=true;faultNotice.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:#702d25ee;color:white;border-radius:6px;padding:6px 9px;max-width:70%;text-align:center;font:600 12px system-ui;pointer-events:none';field.append(faultNotice);const audio=createRotorAudio(s.craft),setWinchStatus=(state,html)=>{if(winchStatus.dataset.state!==state)winchStatus.dataset.state=state;if(winchStatus.innerHTML!==html)winchStatus.innerHTML=html};const radio=createDispatchRadio(()=>s.audio&&s.radioVoice!==false&&!paused&&!ended);
+ const keys=new Set(),tip=field.querySelector('.flighttip'),winchStatus=field.querySelector('#winchStatus'),speedReadout=field.querySelector('#flightGroundSpeed'),altReadout=field.querySelector('#flightAltitude'),fuelReadout=field.querySelector('#flightFuel'),headingReadout=field.querySelector('#flightHeading'),windReadout=field.querySelector('#flightWind');const faultNotice=document.createElement('div');faultNotice.hidden=true;faultNotice.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:#702d25ee;color:white;border-radius:6px;padding:6px 9px;max-width:70%;text-align:center;font:600 12px system-ui;pointer-events:none';field.append(faultNotice);const audio=createRotorAudio(s.craft),setWinchStatus=(state,html)=>{if(winchStatus.dataset.state!==state)winchStatus.dataset.state=state;if(winchStatus.innerHTML!==html)winchStatus.innerHTML=html};const radio=createDispatchRadio(()=>s.audio&&s.radioVoice!==false&&!paused&&!ended,globalThis,()=>s.dispatchVoice||'');
  const saveIndicator=document.createElement('small');saveIndicator.style.cssText='display:block;font-size:10px;color:#b7f0c5';saveIndicator.textContent='AUTOSAVE READY';if(roofMission)field.querySelector('.hud>div').append(saveIndicator);
  const towerReadout=document.createElement('div');if(roofMission){towerReadout.innerHTML='<span id="towerLabel">TARGET HEIGHT</span><strong id="towerHeight">— ft</strong><span id="towerRelative" style="display:block;font-size:10px">—</span>';field.querySelector('.flight-readouts').append(towerReadout);}
  const speaker=field.querySelector('#flightSoundToggle');
