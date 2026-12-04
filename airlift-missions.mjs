@@ -24,3 +24,18 @@ export const airliftHandoffs=Object.freeze({
  pumpTransit:{marker:'Pump drop',action:'Release load',radio:'Dispatch: lower the pump onto the marked drop zone and release when supported.'},
  returnHome:{marker:'Base',action:'Return to base',radio:'Dispatch: delivery confirmed. Return to the helipad and land.'}
 });
+
+export function contractSettlement(base, bonus=0, report=null) {
+ const payout=report?.payout;
+ if(!payout)return {total:base+bonus+(report?.bonus||0),payout:null};
+ const {base:contract,optional,skill,difficulty,total}=payout;
+ if(contract!==base||![contract,optional,skill,difficulty,total].every(v=>Number.isSafeInteger(v)&&v>=0)||total!==contract+optional+skill+difficulty)throw Error('Invalid itemized contract settlement');
+ return {total,payout};
+}
+export function airliftDebrief(payout,mission) {
+ if(!payout)return '';
+ return '<p class="copy">Base contract +'+payout.base.toLocaleString()+
+ '<br>'+ (mission===7?'Repair depot':'Pump recovery')+' +'+payout.optional.toLocaleString()+
+ '<br>Flight and placement skill +'+payout.skill.toLocaleString()+
+ (payout.difficulty?'<br>Difficulty premium +'+payout.difficulty.toLocaleString():'')+'</p>';
+}
