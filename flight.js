@@ -189,6 +189,48 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(region===3){for(let j=0;j<6;j++){const m=scenicVan(j%2?0xf1eee1:0xc44033);movingScenery.push({...m,lane:j%2?48:-48,phase:j*73})}}
  if(region===2){for(let j=0;j<3;j++){const v=new T.Group();traffic.add(v);ell(0x3e5764,0,.05,0,1.2,.55,2.7,v);box(0xf3e9d3,0,.56,.3,1.6,.6,2.3,v);box(0x405e69,0,.88,-.86,1.4,.4,.08,v);movingScenery.push({v,lane:95+j*72,phase:j*83})}}
  if(industrial){for(const p of [target,plant,pumpSite,pumpDrop]){const g=height(p.x,p.z);box(0x697576,p.x,g+.015,p.z,14,.03,14);const m=mesh(new T.RingGeometry(4.8,5.1,40),0xffd269,p.x,g+.055,p.z);m.rotation.x=-Math.PI/2;for(let dx of [-6,6])for(let dz of [-6,6])box(0xffdf7e,p.x+dx,g+.12,p.z+dz,.4,.2,.4)}for(const p of [target,plant])for(let j=0;j<4;j++){const bx=p.x-32-j*13,bz=p.z-25,g=height(bx,bz);box(0x828f91,bx,g+5,bz,10,10,12);box(0xb4b8ac,bx,g+10.2,bz,10.4,.4,12.4);blocks.push({x:bx,z:bz,h:g+10.4})}for(let j=0;j<4;j++){const bx=-600+j*350,bz=-675,g=height(bx,bz);tube(scene,[bx,g,bz],[bx,g+16,bz],.35,0x676b67);box(0x656968,bx,g+15,bz,7,.35,.35);blocks.push({x:bx,z:bz,h:g+16})}}
+
+ // Airlift scenery: static visual props, independent of sling and camera logic.
+ function airliftYardLayout(sites, height, existingBlocks) {
+ const parts=[], marks=[], structures=[], occupied=[];
+ const colors={asphalt:0x555b5b,concrete:0x8c918c,white:0xe4dfcb,yellow:0xe8b743,dark:0x333b3b,glass:0x527784,steel:0x828b8b,orange:0xe88632,blue:0x547889,red:0xa55042,wood:0x987b52,skin:0xc49a76,green:0x6a8463};
+ const clear=(x,z,r)=>sites.every(p=>Math.hypot(x-p.x,z-p.z)>=12+r)&&existingBlocks.every(p=>Math.abs(x-p.x)>5+r||Math.abs(z-p.z)>5+r)&&occupied.every(p=>Math.hypot(x-p.x,z-p.z)>=p.r+r);
+ function place(site,dx,dz,r,draw){const x=site.x+dx,z=site.z+dz;if(!clear(x,z,r))return false;const y=height(x,z);occupied.push({x,z,r});draw(x,y,z);return true}
+ const part=(c,x,y,z,w,h,d)=>parts.push({c:colors[c],x,y,z,w,h,d});
+ const mark=(c,x,z,w,d)=>marks.push({c:colors[c],x,z,w,d});
+ function vehicle(x,y,z,c,kind){const long=kind==='truck'?5.6:3.8;part("dark",x,y+.46,z,1.9,.48,long);part(c,x,y+.95,z+.2,1.8,.85,long-.2);part("glass",x,y+1.5,z-1,1.65,.65,1.05);part(c,x,y+1.87,z-1,1.8,.15,1.15);for(const dx of [-.95,.95])for(const dz of [-1.35,1.35])part("dark",x+dx,y+.42,z+dz,.38,.75,.75);if(kind==='truck'){part("steel",x,y+1.45,z+1.1,1.75,1.05,2.6);part("white",x,y+2.03,z+1.1,1.78,.12,2.64)}else{part("yellow",x,y+1.15,z+1.9,1.4,.15,.25);part("dark",x,y+1.08,z+2.2,.12,.12,.9);part("dark",x+.6,y+1.08,z+2.2,.12,.12,.9)}}
+ function crew(x,y,z){part("dark",x-.13,y+.35,z,.18,.7,.25);part("dark",x+.13,y+.35,z,.18,.7,.25);part("orange",x,y+1.02,z,.48,.62,.32);part("yellow",x,y+1.08,z,.49,.11,.34);part("skin",x,y+1.48,z,.25,.28,.24);part("yellow",x,y+1.65,z,.34,.12,.32)}
+ function rack(x,y,z,c){part("wood",x,y+.12,z,2.7,.24,1.7);for(const dx of [-.7,.7]){part(c,x+dx,y+.71,z,1.25,.95,1.45);part("dark",x+dx,y+.72,z+.74,.85,.09,.025)}}
+ function cabin(x,y,z,c){part(c,x,y+1.65,z,5.6,3.3,5);part("steel",x,y+3.35,z,5.85,.18,5.25);part("dark",x-1.6,y+1.05,z+2.51,.9,2.1,.05);for(const dx of [.2,1.65])part("glass",x+dx,y+2,z+2.52,1.1,.75,.07);structures.push({x,z,h:y+3.44})}
+ for(const site of sites){
+  if(site.kind==="base")continue;
+  const variants=site.kind==="depot"||site.kind==="plant";
+  // Keep all paved markings and props outside the active lift circle.
+  for(const [dx,dz] of [[0,17],[-17,0],[17,0],[0,-17]]){
+   const x=site.x+dx,z=site.z+dz;
+   if(sites.some(p=>p!==site&&p.kind!=="base"&&Math.hypot(x-p.x,z-p.z)<15))continue;
+   mark("yellow",x,z,dx? .22:4,dz?.22:4);
+  }
+  place(site,0,23,4,(x,y,z)=>{mark("asphalt",x,z,7,7);for(const dx of [-2.6,2.6])mark("white",x+dx,z,.16,5.8);vehicle(x,y,z,variants?"blue":"yellow",variants?"truck":"forklift")});
+  place(site,20,14,3.6,(x,y,z)=>{mark("concrete",x,z,6,5);rack(x,y,z,variants?"steel":"green")});
+  place(site,-20,14,4.2,(x,y,z)=>cabin(x,y,z,variants?"blue":"steel"));
+  place(site,12,17,1.5,(x,y,z)=>{crew(x-.55,y,z);crew(x+.55,y,z)});
+  place(site,-12,17,1.5,(x,y,z)=>{for(const dx of [-.8,0,.8]){part("dark",x+dx,y+.08,z,.48,.16,.48);part("orange",x+dx,y+.42,z,.23,.7,.23);part("white",x+dx,y+.45,z,.25,.1,.25)}});
+  place(site,21,-13,3,(x,y,z)=>{rack(x,y,z,site.kind==="pump"?"blue":"red");mark("concrete",x,z,5,4)});
+ }
+ return {parts,marks,structures,occupied};
+}
+ if(truckMission){
+  const sites=industrial?[{...target,kind:"generator"},{...plant,kind:"plant"},{...pumpSite,kind:"pump"},{...pumpDrop,kind:"return"},{x:0,z:0,kind:"base"}]:[{...target,kind:"recovery"},{...depot,kind:"depot"},{x:0,z:0,kind:"base"}];
+  const layout=airliftYardLayout(sites,height,blocks),byColor=new Map(),markColors=new Map();
+  for(const p of layout.parts){if(!byColor.has(p.c))byColor.set(p.c,[]);byColor.get(p.c).push(p)}
+  for(const [c,parts] of byColor){const batch=new T.InstancedMesh(cube,mat(c),parts.length);parts.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.h,p.d);dummy.rotation.set(0,0,0);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix)});batch.instanceMatrix.needsUpdate=true;scene.add(batch)}
+  // Project markings onto terrain in small tiles; never change its physical surface.
+  for(const m of layout.marks){if(!markColors.has(m.c))markColors.set(m.c,[]);const verts=markColors.get(m.c);const nx=Math.ceil(m.w/2),nz=Math.ceil(m.d/2);for(let ix=0;ix<nx;ix++)for(let iz=0;iz<nz;iz++){const x0=m.x-m.w/2+ix*m.w/nx,x1=x0+m.w/nx,z0=m.z-m.d/2+iz*m.d/nz,z1=z0+m.d/nz;for(const [x,z] of [[x0,z0],[x0,z1],[x1,z0],[x1,z0],[x0,z1],[x1,z1]])verts.push(x,height(x,z)+.055,z)}}
+  for(const [c,verts] of markColors){const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(verts,3));g.computeVertexNormals();scene.add(new T.Mesh(g,mat(c)))}
+  blocks.push(...layout.structures);
+  dummy.rotation.set(0,0,0);
+ }
  const baseY=baseGrade+.25,padTop=baseY+.25;mesh(new T.CylinderGeometry(7.5,8,.5,32),0x536360,0,baseY,0);
  let ring=mesh(new T.RingGeometry(6.2,6.55,48),0xf2e6a7,0,baseY+.27,0);ring.rotation.x=-Math.PI/2;
  for(let x of [-1.4,1.4])box(0xfff3d3,x,baseY+.29,0,.65,.05,4.4);box(0xfff3d3,0,baseY+.31,0,2.9,.05,.65);
