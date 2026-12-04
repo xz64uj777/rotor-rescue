@@ -637,10 +637,10 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(loweringCrate&&Math.hypot(anchor.x-camp.x,anchor.z-camp.z)<=9&&payload.position.y<=floor+.05&&Math.hypot(vx,vz)<3)unloadTimber();
  }
  if(truckMission&&!aboard){
-   cablePanel.hidden=false;if(grounded){emptyLength=0;emptyGoal=null;stopCable();}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
+   if(grounded){emptyLength=0;emptyGoal=null;stopCable();}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
    if(cableCommand&&!grounded){emptyGoal=null;emptyLength=T.MathUtils.clamp(emptyLength+Math.sign(cableCommand)*1.8*dt,0,30)}
    else if(emptyGoal!==null&&!grounded){const delta=emptyGoal-emptyLength;emptyLength+=Math.sign(delta)*Math.min(Math.abs(delta),4*dt);if(Math.abs(emptyLength-emptyGoal)<.001){emptyLength=emptyGoal;emptyGoal=null}}
-   const out=emptyLength>.001;rope.visible=winchHook.visible=out;
+   const out=emptyLength>.001;rope.visible=winchHook.visible=out;cablePanel.hidden=!out;
    if(out){hook.copy(anchor);hook.y=Math.min(anchor.y,Math.max(supportSurface(anchor.x,anchor.z)+.18,anchor.y-emptyLength));winchHook.position.copy(hook);cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());}
    cableDisplay.textContent=Math.round(emptyLength/.3048)+' ft / 98 ft';clearanceText.textContent=out?'Hook clearance '+Math.max(0,Math.round((hook.y-supportSurface(hook.x,hook.z))/.3048))+' ft':'Hook stowed';stressBar.value=0;stressText.textContent='0% · No load';stressText.style.color='#b7f0c5';
    const phase=currentAirliftPhase();winch.textContent=phase.action;
