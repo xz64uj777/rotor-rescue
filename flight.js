@@ -3,7 +3,7 @@ import {loadContact} from './load-contact.mjs?v=rotor42';
 import {difficulties,flightReport} from './contracts.js';
 import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs';
 import {platform,shoreCargo,shipPose,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48';
-import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor46';
+import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
 import {yawCommand,precisionProfile,slingStress} from './flight-assist.js?v=rotor33';
 import {adjustCable} from './sling-cable.js?v=rotor30';
 import {createDispatchRadio} from './dispatch-radio.js?v=rotor30';
