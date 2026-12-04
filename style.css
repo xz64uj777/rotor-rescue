@@ -70,3 +70,5 @@
 #flight .winch-stack button[hidden]{display:none}
 #flight .winch-stack button[data-key]{background:#b65020}
 #flight>#cameraView{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:43%;transform:translateY(-50%);width:46px;background:#21342fea;font-size:18px}
+#flight .hud #pause{order:-1;flex:0 0 44px;min-height:44px;margin-right:7px}
+#flight .hud #flightOptions{margin-left:6px;min-height:44px}
