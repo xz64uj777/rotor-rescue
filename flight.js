@@ -69,8 +69,8 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function tube(p,a,b,r,c){let v=new T.Vector3(...a),w=new T.Vector3(...b),d=w.clone().sub(v);let m=mesh(new T.CylinderGeometry(r,r,d.length(),8),c,0,0,0,p);m.position.copy(v.addScaledVector(d,.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
  let seed=152+id;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
  const world=industrial?{minX:-1520,maxX:1520,minZ:-1520,maxZ:1520,scale:.4}:{minX:-440,maxX:440,minZ:-535,maxZ:280,scale:.4};
- const plant={x:1050,z:-900},pumpSite={x:1072,z:-900},pumpDrop={x:27,z:0};
- const routes=[[-64,-225],[105,-245],[-80,-300],[110,-235],[-158,-340],[148,-345],[172,-340],[205,-385],[-410,-495],[-1050,-450]];
+ const plant={x:600,z:-650},pumpSite={x:622,z:-650},pumpDrop={x:27,z:0};
+ const routes=[[-64,-225],[105,-245],[-80,-300],[110,-235],[-158,-340],[148,-345],[172,-340],[205,-385],[-410,-495],[-700,-350]];
  const [tx0,tz0]=routes[id]||routes[0],target={x:tx0,z:tz0},waterSource={x:-95,z:-155};
  const whiteout=id===8,ridgePass={x:-255,z:-300},aidStation={x:230,z:40},optionalRescue={x:320,z:-420};
  const earlyRoutes=[[[tx0,tz0],[145,-345]],[[tx0,tz0],[-160,-300]],[[tx0,tz0],[-145,-110]],[[tx0,tz0],[-145,-350]]];
