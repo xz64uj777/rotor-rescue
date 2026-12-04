@@ -433,7 +433,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  field.addEventListener('pointerdown',syncAudio,true);field.addEventListener('pointerdown',unlockRadio,true);
  function msg(t){notice=t;noticeUntil=clock+2.4;if(t.startsWith('Dispatch:'))radio.say(t.slice(10).trim(),/clear to release|fuel reserve low|load swing/i.test(t));}
  const calibration={};let controls=flightControls(field,s,msg,calibration);let controlConfig=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');
- function stop(){stopCable();radio.dispose();field.removeEventListener('pointerdown',unlockRadio,true);field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();renderer.dispose();renderer.forceContextLoss?.();field.innerHTML='';field.hidden=true}
+ function stop(){stopCable();radio.dispose();field.removeEventListener('pointerdown',unlockRadio,true);field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();cargoShadowMat.map.dispose();renderer.dispose();renderer.forceContextLoss?.();field.innerHTML='';field.hidden=true}
  function finish(ok,reason,bonus=0){
   let report=ok&&!industrial?flightReport(clock,fuel/fuelCapacity,landingSpeed,sinkRate):null;
   if(ok&&roofMission){const r=rooftopSettlement(roofState,{landedAtBase:true,errors:roofErrors});report={...report,payout:{base:r.base,optional:0,skill:r.skill,difficulty:0,total:r.total},bonus:0};bonus=0;}
@@ -539,6 +539,34 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   for(let i=0;i<shadowPos.count;i++){const lx=shadowLocal[i*3]*spread,lz=shadowLocal[i*3+2]*spread*1.15,wx=x+lx*ch+lz*sn,wz=z-lx*sn+lz*ch;let gy=Math.hypot(wx,wz)<=7.5?padTop+.08:height(wx,wz);shadowPos.setXYZ(i,wx,gy+.085,wz)}
   shadowPos.needsUpdate=true;
  }
+ // Independent vertical load shadow: visible even with GPU shadows disabled.
+ const cargoShadowCanvas=document.createElement('canvas');cargoShadowCanvas.width=cargoShadowCanvas.height=64;
+ const cs=cargoShadowCanvas.getContext('2d'),cg=cs.createRadialGradient(32,32,3,32,32,32);
+ cg.addColorStop(0,'rgba(0,0,0,0.98)');cg.addColorStop(.52,'rgba(0,0,0,0.90)');cg.addColorStop(.82,'rgba(0,0,0,0.43)');cg.addColorStop(1,'rgba(0,0,0,0)');
+ cs.fillStyle=cg;cs.fillRect(0,0,64,64);
+ const cargoShadowGeo=new T.PlaneGeometry(2,2,8,8);cargoShadowGeo.rotateX(-Math.PI/2);
+ const cargoShadowPos=cargoShadowGeo.attributes.position,cargoShadowLocal=cargoShadowPos.array.slice();
+ const cargoShadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(cargoShadowCanvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const cargoShadow=new T.Mesh(cargoShadowGeo,cargoShadowMat);cargoShadow.frustumCulled=false;cargoShadow.renderOrder=2;cargoShadow.visible=false;scene.add(cargoShadow);
+ function updateCargoShadow(){
+  cargoShadow.visible=Boolean((truckMission||timber)&&aboard&&payload.visible);
+  if(!cargoShadow.visible)return;
+  const p=payload.position;
+  // Match the visible 18.4 m roof slab. Collision and mission logic remain unchanged.
+  const roof=roofMission?rooftopJobs.find(j=>Math.abs(p.x-j.drop.x)<=9.2&&Math.abs(p.z-j.drop.z)<=9.2):null;
+  const floor=roof?roof.drop.y:supportSurface(p.x,p.z);
+  const gap=Math.max(0,p.y-floor),soft=Math.min(2.6,gap*.075);
+  const i=roofMission?Math.min(2,roofState.index):0;
+  const w=(roofMission?1.15+i*.11:1.65)+soft,d=(roofMission?1.48+i*.19:2.3)+soft;
+  const x0=roof?Math.max(p.x-w,roof.drop.x-9.18):p.x-w,x1=roof?Math.min(p.x+w,roof.drop.x+9.18):p.x+w;
+  const z0=roof?Math.max(p.z-d,roof.drop.z-9.18):p.z-d,z1=roof?Math.min(p.z+d,roof.drop.z+9.18):p.z+d;
+  cargoShadowMat.opacity=Math.max(.25,.94/(1+gap*.075));
+  for(let k=0;k<cargoShadowPos.count;k++){
+   const wx=(x0+x1)/2+cargoShadowLocal[k*3]*(x1-x0)/2,wz=(z0+z1)/2+cargoShadowLocal[k*3+2]*(z1-z0)/2;
+   cargoShadowPos.setXYZ(k,wx,(roof?floor:Math.hypot(wx,wz)<=7.5?padTop:height(wx,wz))+.095,wz);
+  }
+  cargoShadowPos.needsUpdate=true;
+ }
  let slowFrames=0;const cameraOffset=new T.Vector3(),cameraAim=new T.Vector3();function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055){if(++slowFrames>=12&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.83));slowFrames=0}}else slowFrames=Math.max(0,slowFrames-1);let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;
  if(boatMission){target.x=tx0+Math.sin(clock*.19)*19;target.z=tz0+Math.cos(clock*.15)*14;boat.position.set(target.x,.12*Math.sin(clock*1.7),target.z);boat.rotation.y=Math.sin(clock*.15)*.5;gy=1.4+boat.position.y;if(!aboard&&!hoist)payload.position.set(target.x,gy,target.z);if(!aboard)beacon.position.set(target.x,gy,target.z)}
  if(dropFx>0){dropFx=Math.max(0,dropFx-dt);const t=1-dropFx/1.35;spray.visible=dropFx>0;spray.children.forEach((m,j)=>{const angle=j*2.399,r=(.3+(j%7)*.22)*t*5;m.position.set(Math.cos(angle)*r,-t*(5+j%9),Math.sin(angle)*r)})}
@@ -633,7 +661,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }else if(industrial){const p=objective(),error=Math.hypot(lx-p.x,lz-p.z),swing=Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(1,slingLength)))*180/Math.PI;if(slingLifted)maxSwing=Math.max(maxSwing,swing);const near=error<=difficulty.placement,slow=Math.hypot(vx,vz)<1.6&&Math.hypot(swingVx,swingVz)<1.2&&Math.abs(vy)<1.3;const ready=near&&loadSupported;if(ready&&!releaseReady)msg('Dispatch: load supported. Clear to release.');releaseReady=ready;if(error<75&&!approachCalled){approachCalled=true;msg('Dispatch: delivery platform ahead. Reduce speed and lower gently.')}if(swing>22&&clock-lastSwingWarning>12){lastSwingWarning=clock;msg('Dispatch: easy on the controls. Load swing increasing.')}if(slingLifted&&((ly<loadFloor-.7&&!near)||(!near&&ly<loadFloor-.15&&Math.hypot(vx,vz)>2)||blocks.some(b=>Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'Sling load struck terrain or an obstacle. Climb for clearance.');return}}else if(slingLifted&&Math.hypot(x,z)>10&&((Math.hypot(lx-depot.x,lz-depot.z)>6*rules.tolerance&&ly<loadFloor-.15)||blocks.some(b=>Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'Sling load struck an obstacle. Climb for clearance.');return}
  payload.position.set(lx,Math.max(loadFloor,ly),lz);if(industrial||roofMission)winch.textContent=releaseReady?'Release now':currentAirliftPhase().action;
  hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
- }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
+ }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
  const lineOut=rope.visible;
  if(hookShortcut.hidden===lineOut)hookShortcut.hidden=!lineOut;
  if(!lineOut&&viewIndex===hookIndex){viewIndex=previousView;resetView()}
