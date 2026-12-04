@@ -17,12 +17,12 @@ export function airliftPayout({mission, completed, optionalDone=false, maxSwing=
 }
 export const airliftHandoffs=Object.freeze({
  vehiclePickup:{marker:'Vehicle pickup',action:'Attach vehicle',radio:'Dispatch: hover above the vehicle to attach the sling.'},
- vehicleTransit:{marker:'Repair depot',action:'Release load',radio:'Dispatch: deliver to the repair depot for a bonus, or return directly to base. Lower and release only when supported inside a delivery zone.'},
+ vehicleTransit:{marker:'Repair depot',action:'Release at depot',radio:'Dispatch: sling attached. Climb vertically. Lower the vehicle into the repair depot bay and release for the optional bonus, or deliver directly at base.'},
  generatorPickup:{marker:'Loading yard',action:'Attach generator',radio:'Dispatch: hover over the generator and attach the sling.'},
- generatorTransit:{marker:'Generator pad',action:'Release load',radio:'Dispatch: lower the generator onto the marked platform. Release only when supported.'},
+ generatorTransit:{marker:'Generator pad',action:'Release load',radio:'Dispatch: sling secured. Climb vertically, then lower the generator onto the marked platform. Release only when supported.'},
  optionalPump:{marker:'Optional pump',action:'Attach pump',radio:'Dispatch: generator received. Recover the optional pump or skip it and return to base.'},
- pumpTransit:{marker:'Pump drop',action:'Release load',radio:'Dispatch: lower the pump onto the marked drop zone and release when supported.'},
- returnHome:{marker:'Base',action:'Return to base',radio:'Dispatch: delivery confirmed. Return to the helipad and land.'}
+ pumpTransit:{marker:'Pump drop',action:'Release load',radio:'Dispatch: pump secured. Climb vertically, then lower it onto the marked drop zone and release when supported.'},
+ returnHome:{marker:'Base',action:'Land at base',radio:'Dispatch: delivery confirmed. Return to the helipad and land.'}
 });
 
 export function contractSettlement(base, bonus=0, report=null) {
@@ -38,4 +38,27 @@ export function airliftDebrief(payout,mission) {
  '<br>'+ (mission===7?'Repair depot':'Pump recovery')+' +'+payout.optional.toLocaleString()+
  '<br>Flight and placement skill +'+payout.skill.toLocaleString()+
  (payout.difficulty?'<br>Difficulty premium +'+payout.difficulty.toLocaleString():'')+'</p>';
+}
+
+const heavyStages=['generatorPickup','generatorTransit','optionalPump','pumpTransit','returnHome'];
+export function airliftPhase({mission,stage=0,aboard=false,depotDelivered=false}) {
+ const key=mission===9?heavyStages[stage]:mission===7?(depotDelivered?'returnHome':aboard?'vehicleTransit':'vehiclePickup'):null;
+ if(!key)return null;
+ return {key,...airliftHandoffs[key],canSkipPump:key==='optionalPump',returning:key==='returnHome'};
+}
+export function airliftDestination(phase, points) {
+ if(!phase)return null;
+ const key=({vehiclePickup:'target',vehicleTransit:'depot',generatorPickup:'target',generatorTransit:'plant',optionalPump:'pumpSite',pumpTransit:'pumpDrop',returnHome:'base'})[phase.key];
+ return points[key];
+}
+export function airliftGuidance(phase,{distanceFt,dir,aboard=false,lifted=false,releaseReady=false,swing=0,loadLb=0,grounded=false}) {
+ if(!phase)return '';
+ const route=phase.marker+' · '+dir+' '+distanceFt+' ft';
+ if(phase.returning)return route+' · Land safely';
+ if(aboard&&!lifted)return 'Sling attached · climb vertically';
+ if(aboard&&releaseReady)return 'Load supported · RELEASE now';
+ if(phase.key==='vehicleTransit')return route+' · Lower and release at depot (+350 CR), or deliver at base';
+ if(phase.key==='generatorTransit'||phase.key==='pumpTransit')return route+' · Lower gently · Swing '+swing+'° · '+loadLb+' lb';
+ if(phase.key==='optionalPump')return route+' · Attach at 25–52 ft or tap Skip pump';
+ return (grounded?'Lift off · ':'')+route+' · Attach at 25–52 ft';
 }
