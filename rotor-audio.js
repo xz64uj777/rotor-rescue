@@ -42,12 +42,12 @@ export function createRotorAudio(craft=0) {
   const climb=clamp(next.climb/7,-1,1),speed=clamp(next.speed/17,0,1),yaw=clamp(Math.abs(next.yaw||0),0,1);
   const load=clamp((next.grounded?.17:.48)+.23*Math.max(0,climb)+.14*speed+.12*yaw+(next.loaded?.17:0),0,1);
   // Governed main rotor: load changes the blade slap and turbine much more than RPM.
-  const rate=craft===1?23:craft===2?12.8:14.6;
+  const rate=craft===4?15.8:craft===1?23:craft===2?12.8:14.6;
   smooth(pulse.frequency,rate*(next.grounded?.975:1+.012*climb),.3);
-  smooth(body.gain,(craft===1?.13:.22)+load*.1);
+  smooth(body.gain,(craft===4?.3:craft===1?.13:.22)+load*.1);
   smooth(slap.gain,.15+load*.19+(next.agl<5?.035:0));
-  smooth(drive.frequency,(craft===1?245:185)*(1+load*.12),.22);
-  smooth(turbine2.tone.frequency,(craft===1?512:387)*(1+load*.10),.22);
+  smooth(drive.frequency,(craft===4?145:craft===1?245:185)*(1+load*.12),.22);
+  smooth(turbine2.tone.frequency,(craft===4?315:craft===1?512:387)*(1+load*.10),.22);
   smooth(turbine.gain,.018+load*.018);
   smooth(turbine2.gain,.006+load*.009);
   smooth(air.gain,.026+speed*.115+load*.035);
