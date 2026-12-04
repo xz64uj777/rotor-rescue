@@ -290,7 +290,11 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }
  speaker.onclick=()=>{s.audio=!s.audio;events.save();syncAudio()};
  function unlockRadio(){radio.unlock()}
- const winch=field.querySelector(cargoMission?'[data-key=c]':'[data-key=r]');field.querySelector(cargoMission?'[data-key=r]':'[data-key=c]').remove();if(fireMission)winch.textContent='Fill bucket';if(industrial)winch.textContent='Attach sling';winch.classList.add('winch-control');field.append(winch);
+ const winch=field.querySelector(cargoMission?'[data-key=c]':'[data-key=r]');field.querySelector(cargoMission?'[data-key=r]':'[data-key=c]').remove();if(fireMission)winch.textContent='Fill bucket';if(industrial)winch.textContent='Attach sling';winch.classList.add('winch-control');const winchStack=document.createElement('div');
+ winchStack.className='winch-control winch-stack';winch.classList.remove('winch-control');
+ const hookShortcut=document.createElement('button');hookShortcut.type='button';hookShortcut.textContent='Hook view';hookShortcut.hidden=true;hookShortcut.setAttribute('aria-pressed','false');
+ winchStack.append(hookShortcut,winch);field.append(winchStack);
+ const cameraButton=field.querySelector('#cameraView');field.append(cameraButton);
  const cablePanel=document.createElement('div');cablePanel.className='sling-panel';cablePanel.hidden=true;let cableDisplay=null,stressBar=null,stressText=null,stressSmooth=0,lastStressWarning=-100;let precisionHover=false,yawFiltered=0;
  function stopCable(){cableCommand=0;cablePointer=null;cableKey=null;}
  if(truckMission){cablePanel.setAttribute('role','group');cablePanel.setAttribute('aria-label','Sling cable length');cablePanel.innerHTML='<small>SLING CABLE</small><output aria-label="Cable length">— ft</output><div><button type="button" data-reel="-1" aria-label="Hold to reel cable in">↑ Reel in</button><button type="button" data-reel="1" aria-label="Hold to lower cable">↓ Lower</button></div><section class="sling-stress"><span>LOAD STRESS</span><b>0%</b><meter min="0" max="100" low="70" high="90" optimum="0" value="0" aria-label="Estimated load stress"></meter></section>';field.append(cablePanel);cableDisplay=cablePanel.querySelector('output');stressBar=cablePanel.querySelector('meter');stressText=cablePanel.querySelector('.sling-stress b');for(const b of cablePanel.querySelectorAll('button')){const command=Number(b.dataset.reel);b.onpointerdown=e=>{if(paused||ended||!aboard||cablePointer!==null)return;e.preventDefault();cablePointer=e.pointerId;cableKey=null;b.setPointerCapture(e.pointerId);cableCommand=command;};b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{if(e.pointerId===cablePointer)stopCable()};b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&aboard&&!paused){e.preventDefault();e.stopPropagation();cableKey=e.key;cableCommand=command;}};b.onkeyup=e=>{if(e.key===cableKey){e.preventDefault();stopCable()}};b.onblur=()=>{if(cableKey!==null)stopCable()};}}
@@ -328,13 +332,15 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴';if(!mapBody.hidden)updateMap()};
  if(fireMission)beacon.position.set(waterSource.x,0,waterSource.z);if(nightSearch)beacon.visible=false;
  updateMap();
- const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1],['Cockpit',0,0,1],['Wide chase',0,10,28]];if(industrial)views.push(['Cargo',0,2,22]);views.push(['Hook',4,2,5]);let autoHookView=false;
+ const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1],['Cockpit',0,0,1],['Wide chase',0,10,28]];if(industrial)views.push(['Cargo',0,2,22]);views.push(['Hook',4,2,5]);let previousView=0;
  const cockpit=document.createElement('div');cockpit.style.cssText='display:none;position:absolute;inset:0;pointer-events:none;z-index:1';
  cockpit.innerHTML='<svg viewBox="0 0 1000 600" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 0H1000V48L835 35 800 385 1000 465V600H0V465L200 385 165 35 0 48Z" fill="#1e292e" fill-opacity=".91"/><path d="M200 385Q500 460 800 385L1000 465V600H0V465Z" fill="#273238"/><path d="M165 35L200 385M835 35L800 385M500 0V64" stroke="#48565c" stroke-width="9"/><path d="M447 293H479L500 306 521 293H553M500 278V290" fill="none" stroke="#a3e8d5" stroke-width="2" opacity=".85"/><g fill="#142228" stroke="#64767a" stroke-width="2"><rect x="285" y="445" width="205" height="85" rx="7"/><rect x="510" y="445" width="205" height="85" rx="7"/></g><g fill="#afe7cf" font-family="monospace" font-size="20" text-anchor="middle"><text x="388" y="470" id="cockpitSpeed">GS 0 mph</text><text x="388" y="498" id="cockpitAlt">ALT 0</text><text x="612" y="470" id="cockpitHeading">HDG 000</text><text x="612" y="498" id="cockpitFuel">FUEL 0</text></g></svg>';field.append(cockpit);
  const pilotEye=new T.Vector3(),pilotAim=new T.Vector3(),lightWorld=new T.Vector3(),lightAim=new T.Vector3(),survivorRay=new T.Vector3();let cameraFresh=true;
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
  function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null;cameraFresh=true;cockpit.style.display=views[viewIndex][0]==='Cockpit'?'block':'none'}
- field.querySelector('#cameraView').onclick=()=>{autoHookView=false;viewIndex=(viewIndex+1)%views.length;resetView();msg(views[viewIndex][0]+' view')};
+ const hookIndex=views.length-1;
+ hookShortcut.onclick=()=>{if(!rope.visible)return;if(viewIndex===hookIndex)viewIndex=previousView;else{previousView=viewIndex;viewIndex=hookIndex}resetView()};
+ cameraButton.onclick=()=>{viewIndex=(viewIndex+1)%hookIndex;resetView();msg(views[viewIndex][0]+' view')};
  const canvas=renderer.domElement,points=new Map();
  canvas.style.touchAction='none';
  function spacing(){const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -363,15 +369,15 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    if(delivered===1){nextStop();msg('Dispatch: Medics have the supplies. Collect shelter kits at the upstream cache.')}
    else{beacon.position.set(0,baseY+.3,0);msg('Dispatch: Crew supplied. Return to base.')}
    noticeUntil=clock+7;
-  if(autoHookView){viewIndex=0;resetView();autoHookView=false}
+
  }
- function enterHookView(){if(precisionHover){viewIndex=views.findIndex(v=>v[0]==='Hook');resetView();autoHookView=true}}
+
  function action(k){
  if(timber&&k==='c'&&!paused&&!ended&&aboard){
   if(loweringCrate){loweringCrate=false;winch.textContent='Lower crate';msg('Retracting cargo cable.');return}
   if(Math.hypot(x-camp.x,z-camp.z)>9){msg('Fly to the yellow camp circle before lowering the crate.');return}
   if(y-height(x,z)>25){msg('Descend below 82 ft so the cable can reach the camp.');return}
-  loweringCrate=true;winch.textContent='Retract';enterHookView();msg('Lowering crate. Hold over the yellow circle until it touches down.');return
+  loweringCrate=true;winch.textContent='Retract';msg('Lowering crate. Hold over the yellow circle until it touches down.');return
  }
  if(timber&&delivered===2)return;
  if(industrial&&k==='c'&&!paused&&!ended){
@@ -403,7 +409,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);slingLifted=false;aboard=true;rope.visible=true;beacon.position.set(depot.x,.3,depot.z);winch.textContent='Release';msg('Dispatch: sling attached. Climb, then choose base or repair depot.');return
  }
  if(nightSearch&&!located)msg('Winch deployed. Locate the survivor with your searchlight before they can be picked up.');
- enterHookView();cableDeploy=0.01;rope.visible=true;winchHook.visible=true;msg(timber?'Cargo hook lowering. Hold a steady hover above the crate.':'Winch lowering. Pickup requires a steady hover close to the survivor and within the height window.');
+ cableDeploy=0.01;rope.visible=true;winchHook.visible=true;msg(timber?'Cargo hook lowering. Hold a steady hover above the crate.':'Winch lowering. Pickup requires a steady hover close to the survivor and within the height window.');
  }
  function down(e){if(paused||ended)return;unlockRadio();if(e.key.toLowerCase()==='h'){e.preventDefault();if(!e.repeat)toggleHover();return}if(truckMission&&aboard&&(e.key==='['||e.key===']')){e.preventDefault();if(cablePointer===null){cableKey=e.key;cableCommand=e.key==='['?-1:1}return}let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();if('wasdqerc'.split('').includes(k)){e.preventDefault();keys.add(k);if(!e.repeat)action(k)}if(k==='p'||k==='escape'){e.preventDefault();pause()}}
  function up(e){if(cableKey===e.key)stopCable();keys.delete(({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase())}
@@ -474,7 +480,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(hoist){hoist=Math.max(0,hoist-dt);const t=T.MathUtils.smoothstep(1-hoist/hoistDuration,0,1);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
   payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,Math.max(pickupStart.y,anchor.y-harnessHeight-(timber?3:.15)),t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
-  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent=timber?'Lower crate':'Winch';if(autoHookView){viewIndex=0;resetView();autoHookView=false}if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Follow the blue creek uphill. Their partner is on the ledge above the bend.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;if(timber){beacon.position.set(camp.x,height(camp.x,camp.z),camp.z);msg('Dispatch: Crate secured. Cross the washed-out road bridge and lower the crate into the yellow circle at the ranger hut.');noticeUntil=clock+7}else{beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}}
+  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent=timber?'Lower crate':'Winch';if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Follow the blue creek uphill. Their partner is on the ledge above the bend.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;if(timber){beacon.position.set(camp.x,height(camp.x,camp.z),camp.z);msg('Dispatch: Crate secured. Cross the washed-out road bridge and lower the crate into the yellow circle at the ranger hut.');noticeUntil=clock+7}else{beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}}
  }if(timber&&aboard){
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
   crateLine=T.MathUtils.clamp(crateLine+(loweringCrate?3:-4)*dt,3,26);
@@ -505,6 +511,13 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  payload.position.set(lx,Math.max(loadFloor,ly),lz);if(industrial)winch.textContent=releaseReady?'Release now':'Release load';
  hook.copy(payload.position);hook.y+=harnessHeight;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
  }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
+ const lineOut=rope.visible;
+ if(hookShortcut.hidden===lineOut)hookShortcut.hidden=!lineOut;
+ if(!lineOut&&viewIndex===hookIndex){viewIndex=previousView;resetView()}
+ const hookSelected=viewIndex===hookIndex;
+ if(hookShortcut.getAttribute('aria-pressed')!==String(hookSelected)){
+  hookShortcut.setAttribute('aria-pressed',String(hookSelected));hookShortcut.textContent=hookSelected?'Back to flight':'Hook view';
+ }
  const groundSpeed=Math.round(Math.hypot(vx,vz)*2.2369362920544);const inCockpit=views[viewIndex][0]==='Cockpit';
  if(inCockpit){const nose=s.craft===4?-4.65:s.craft===3?-4.6:s.craft===2?-2.55:s.craft===1?-1.85:-2.4;craft.updateMatrixWorld(true);pilotEye.set(0,.57,nose);craft.localToWorld(pilotEye);pilotAim.set(Math.sin(orbitYaw)*-35,.57+orbitPitch*22,nose-35*Math.cos(orbitYaw));craft.localToWorld(pilotAim);camera.position.copy(pilotEye);camera.up.set(Math.sin(craft.rotation.z),Math.cos(craft.rotation.z),0);camera.lookAt(pilotAim);cockpit.querySelector('#cockpitSpeed').textContent='GS '+groundSpeed+' mph';cockpit.querySelector('#cockpitAlt').textContent='ALT '+Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048))+' ft';cockpit.querySelector('#cockpitHeading').textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';cockpit.querySelector('#cockpitFuel').textContent='FUEL '+(Math.ceil(fuel/3.785411784*10)/10).toFixed(1)+' gal';}
  else{const hookView=views[viewIndex][0]==='Hook';const focus=hookView?(winchHook.visible?winchHook.position:rope.visible?hook:craft.position):craft.position;const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);

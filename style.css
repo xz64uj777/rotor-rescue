@@ -64,3 +64,9 @@
 #flight .winch-status[data-state=ready] .winch-status-heading strong,#flight .winch-status[data-state=secured] .winch-status-heading strong{color:#9de0ad}
 @media(max-width:560px){#flight .winch-status{top:312px;width:min(248px,58vw);padding:7px 9px}.winch-status-heading span,.winch-metrics span{font-size:8px}.winch-metrics strong{font-size:11px}.winch-cue{font-size:10px}.flightmap{top:162px}}
 @media(max-height:460px) and (min-width:561px){#flight .winch-status{top:156px;left:10px;width:min(255px,32vw);padding:6px 8px}.winch-status-heading span,.winch-metrics span{font-size:8px}.winch-metrics strong{font-size:10px}.winch-cue{font-size:9px;margin-top:4px}}
+#flight .winch-stack{display:grid;gap:7px;padding:0;background:none;min-height:0;justify-items:end}
+#flight .winch-stack button,#flight>#cameraView{min-height:44px;border-radius:8px;color:white;border:1px solid #ffffff66;font-weight:700;touch-action:manipulation}
+#flight .winch-stack button{padding:7px 10px;background:#233c35}
+#flight .winch-stack button[hidden]{display:none}
+#flight .winch-stack button[data-key]{background:#b65020}
+#flight>#cameraView{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:43%;transform:translateY(-50%);width:46px;background:#21342fea;font-size:18px}
