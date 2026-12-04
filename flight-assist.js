@@ -13,3 +13,15 @@ export function slingStress(mass,capacity,offset,length,swingSpeed,horizontalAcc
  const percent=clamp(Math.max(lift,100*angle/(35*Math.PI/180)),0,150);
  return {percent,lift,angle:angle*180/Math.PI};
 }
+
+ // Bound control-induced velocity changes with a suspended external load.
+ // Limits are gameplay tuning in m/s², not aircraft certification data.
+export function suspendedVelocity(previous,requested,dt,loadFraction=1){
+ const weight=clamp(loadFraction,0,1),step=Math.max(0,dt);
+ const dx=requested.vx-previous.vx,dz=requested.vz-previous.vz;
+ const braking=previous.vx*dx+previous.vz*dz<0;
+ const horizontal=(braking?2.5-.7*weight:3-.8*weight)*step;
+ const delta=Math.hypot(dx,dz),scale=delta>horizontal?horizontal/delta:1;
+ const vertical=(1.8-.4*weight)*step;
+ return {vx:previous.vx+dx*scale,vz:previous.vz+dz*scale,vy:previous.vy+clamp(requested.vy-previous.vy,-vertical,vertical)};
+}

@@ -8,7 +8,7 @@ import {difficulties,flightReport} from './contracts.js';
 import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs?v=rotor51b';
 import {platform,shoreCargo,shipPose,shipDeck,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48c';
 import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
-import {yawCommand,precisionProfile,slingStress} from './flight-assist.js?v=rotor33';
+import {yawCommand,precisionProfile,slingStress,suspendedVelocity} from './flight-assist.js?v=rotor51f';
 import {adjustCable} from './sling-cable.js?v=rotor50';
 import {createDispatchRadio} from './dispatch-radio.js?v=rotor51e';
 import { createRotorAudio } from './rotor-audio.js?v=rotor28';
@@ -653,6 +653,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,yawFiltered,dt,speed,blend,moving,precisionHover);
  vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;craft.rotation.x=motion.pitch;
  let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*handlingLoad);if(climb>0)climb*=fault.power;climb=T.MathUtils.clamp(climb,-assist.climb,assist.climb);vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
+ if(moving&&aboard&&truckMission&&slingLifted){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,loadFraction);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65})[weather]??.12;
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
  const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind),windAngle=id*.93+.7;
