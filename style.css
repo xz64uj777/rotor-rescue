@@ -72,3 +72,11 @@
 #flight>#cameraView{position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:43%;transform:translateY(-50%);width:46px;background:#21342fea;font-size:18px}
 #flight .hud #pause{order:-1;flex:0 0 44px;min-height:44px;margin-right:7px}
 #flight .hud #flightOptions{margin-left:6px;min-height:44px}
+
+/* Rotor 45A: keep the center clear; dock the sling controls above thrust. */
+#flight .sling-panel{left:auto;right:14px;transform:none;bottom:max(108px,calc(env(safe-area-inset-bottom) + 100px));gap:3px 6px}
+#flight.has-thrust .sling-panel{bottom:calc(max(18px,env(safe-area-inset-bottom)) + clamp(145px,37dvh,195px) + 42px)}
+@media(max-height:460px){
+ #flight.has-thrust .sling-panel{padding:4px;gap:2px 5px}
+ #flight.has-thrust:has(.sling-panel:not([hidden])) .flightmap{right:196px}
+}
