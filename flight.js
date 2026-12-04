@@ -362,7 +362,8 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const winch=field.querySelector(cargoMission?'[data-key=c]':'[data-key=r]');field.querySelector(cargoMission?'[data-key=r]':'[data-key=c]').remove();if(fireMission)winch.textContent='Fill bucket';if(truckMission)winch.textContent=currentAirliftPhase().action;winch.classList.add('winch-control');const winchStack=document.createElement('div');
  winchStack.className='winch-control winch-stack';winch.classList.remove('winch-control');
  const hookShortcut=document.createElement('button');hookShortcut.type='button';hookShortcut.textContent='Hook view';hookShortcut.hidden=true;hookShortcut.setAttribute('aria-pressed','false');
- winchStack.append(hookShortcut,winch);field.append(winchStack);
+ const manualWinch=document.createElement('button');manualWinch.type='button';if(truckMission)manualWinch.dataset.key='r';manualWinch.textContent='Lower hook';manualWinch.setAttribute('aria-label','Deploy or stow empty sling hook');manualWinch.hidden=!truckMission;
+ winchStack.append(hookShortcut,manualWinch,winch);field.append(winchStack);
  const cameraButton=field.querySelector('#cameraView');field.append(cameraButton);
  const cablePanel=document.createElement('div');cablePanel.className='sling-panel';cablePanel.hidden=true;let cableDisplay=null,stressBar=null,stressText=null,clearanceText=null,stressSmooth=0,lastStressWarning=-100;let precisionHover=false,yawFiltered=0;
  function stopCable(){cableCommand=0;cablePointer=null;cableKey=null;}
@@ -400,7 +401,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function syncAirliftHandoff(radioOverride){
   const phase=currentAirliftPhase();if(!phase)return;
   const dest=objective();beacon.position.set(dest.x,phase.returning?baseY+.3:roofMission&&roofState.phase==='delivery'?roofState.job.drop.y:height(dest.x,dest.z),dest.z);beacon.visible=true;
-  winch.textContent=!aboard&&!phase.returning&&!emptyLength?'Lower hook':phase.action;
+  winch.textContent=phase.action;
   if(industrial)skipPump.hidden=!phase.canSkipPump;
   updateMap();
   msg(radioOverride||phase.radio);
@@ -459,11 +460,19 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }
 
  function action(k){
- if(truckMission&&k==='c'&&!paused&&!ended&&!aboard&&!currentAirliftPhase().returning){
+ if(truckMission&&k==='r'){
+  if(paused||ended||aboard)return;
   if(grounded){msg('Take off before lowering the hook.');return}
-  if(emptyLength<=0){emptyLength=.05;emptyGoal=8;rope.visible=winchHook.visible=true;msg('Hook lowering. Fly toward the load; use the reel controls to adjust length.');return}
+  stopCable();
+  if((emptyLength>.001||emptyGoal!==null)&&emptyGoal!==0){emptyGoal=0;msg('Retracting empty hook.');}
+  else{emptyGoal=8;msg('Lowering empty hook. You can keep flying.');}
+  return;
+ }
+ if(truckMission&&k==='c'&&!paused&&!ended&&!aboard&&!currentAirliftPhase().returning){
+  if(grounded){msg('Take off before attaching cargo.');return}
+  if(emptyLength<=.001||emptyGoal===0){msg('Lower the hook using the separate winch button first.');return}
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
-  const hookY=Math.max(supportSurface(anchor.x,anchor.z)+.18,anchor.y-emptyLength);
+  const hookY=Math.min(anchor.y,Math.max(supportSurface(anchor.x,anchor.z)+.18,anchor.y-emptyLength));
   if(Math.hypot(anchor.x-payload.position.x,anchor.z-payload.position.z)>Math.min(3,pickupRadius)||Math.abs(hookY-payload.position.y-harnessHeight)>2.5){msg('Line up the visible hook with the cargo attachment point. Adjust the reel as needed.');return}
  }
  if(roofMission&&k==='c'&&!paused&&!ended){
@@ -628,15 +637,18 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(loweringCrate&&Math.hypot(anchor.x-camp.x,anchor.z-camp.z)<=9&&payload.position.y<=floor+.05&&Math.hypot(vx,vz)<3)unloadTimber();
  }
  if(truckMission&&!aboard){
-   cablePanel.hidden=false;craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
+   cablePanel.hidden=false;if(grounded){emptyLength=0;emptyGoal=null;stopCable();}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
    if(cableCommand&&!grounded){emptyGoal=null;emptyLength=T.MathUtils.clamp(emptyLength+Math.sign(cableCommand)*1.8*dt,0,30)}
-   else if(emptyGoal!==null&&!grounded){emptyLength=Math.min(emptyGoal,emptyLength+4*dt);if(emptyLength>=emptyGoal)emptyGoal=null}
+   else if(emptyGoal!==null&&!grounded){const delta=emptyGoal-emptyLength;emptyLength+=Math.sign(delta)*Math.min(Math.abs(delta),4*dt);if(Math.abs(emptyLength-emptyGoal)<.001){emptyLength=emptyGoal;emptyGoal=null}}
    const out=emptyLength>.001;rope.visible=winchHook.visible=out;
    if(out){hook.copy(anchor);hook.y=Math.min(anchor.y,Math.max(supportSurface(anchor.x,anchor.z)+.18,anchor.y-emptyLength));winchHook.position.copy(hook);cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());}
    cableDisplay.textContent=Math.round(emptyLength/.3048)+' ft / 98 ft';clearanceText.textContent=out?'Hook clearance '+Math.max(0,Math.round((hook.y-supportSurface(hook.x,hook.z))/.3048))+' ft':'Hook stowed';stressBar.value=0;stressText.textContent='0% · No load';stressText.style.color='#b7f0c5';
-   const phase=currentAirliftPhase();winch.textContent=phase.returning?phase.action:out?phase.action:'Lower hook';
+   const phase=currentAirliftPhase();winch.textContent=phase.action;
+   manualWinch.hidden=false;manualWinch.textContent=emptyGoal===0?'Lower hook':out||emptyGoal!==null?'Stow hook':'Lower hook';
+   manualWinch.setAttribute('aria-label',emptyGoal===0||!out&&emptyGoal===null?'Lower empty hook':'Stow empty hook');
   }
   if(aboard&&truckMission){
+  manualWinch.hidden=true;
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
  cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=supportSurface(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ));cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
  if(slingLifted && dt>0){
