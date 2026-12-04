@@ -386,7 +386,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function applyQuality(){quality=qualityLevels[s.graphics]||qualityLevels.High;renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));const useShadow=quality.shadow>0;if(renderer.shadowMap)renderer.shadowMap.enabled=useShadow;sun.castShadow=useShadow;if(useShadow&&sun.shadow.mapSize.x!==quality.shadow){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(quality.shadow,quality.shadow)}terrainMat.map=quality.detail?groundTex:null;terrainMat.needsUpdate=true;detail.visible=quality.detail>=1;ultraDetail.visible=quality.detail>=3;craftDetails.visible=quality.detail>=1;rotorDiscs.forEach(o=>o.visible=quality.detail>=1);clouds.visible=quality.detail>=1;scene.traverse(o=>{if(o.isMesh&&o.material)o.material.needsUpdate=true});applyWeather()}
  applyQuality();
  const hoistDuration=[3.5,4,4.5,4,6,1,6,7][id]||4, pickupRadius=([7,7,6,5,4,11,5,6][id]||6)*rules.tolerance;
- const performance=aircraftPerformance(s.owned?.includes(s.craft)?s.aircraftUpgrades:null,s.craft),fuelCapacity=(offshore||roofMission||whiteout?air[1]*2.5:industrial?air[1]*3.5:air[1])+performance.fuelLitres,fuelBurnScale=timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ const equipment=aircraftPerformance(s.owned?.includes(s.craft)?s.aircraftUpgrades:null,s.craft),fuelCapacity=(offshore||roofMission||whiteout?air[1]*2.5:industrial?air[1]*3.5:air[1])+equipment.fuelLitres,fuelBurnScale=timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
  const keys=new Set(),tip=field.querySelector('.flighttip'),winchStatus=field.querySelector('#winchStatus'),speedReadout=field.querySelector('#flightGroundSpeed'),altReadout=field.querySelector('#flightAltitude'),fuelReadout=field.querySelector('#flightFuel'),headingReadout=field.querySelector('#flightHeading'),windReadout=field.querySelector('#flightWind');const faultNotice=document.createElement('div');faultNotice.hidden=true;faultNotice.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:#702d25ee;color:white;border-radius:6px;padding:6px 9px;max-width:70%;text-align:center;font:600 12px system-ui;pointer-events:none';field.append(faultNotice);const audio=createRotorAudio(s.craft),setWinchStatus=(state,html)=>{if(winchStatus.dataset.state!==state)winchStatus.dataset.state=state;if(winchStatus.innerHTML!==html)winchStatus.innerHTML=html};const radio=createDispatchRadio(()=>s.audio&&s.radioVoice!==false&&!paused&&!ended);
  const speaker=field.querySelector('#flightSoundToggle');
  function syncAudio(){radio.sync();
@@ -693,7 +693,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }
  if(truckMission&&!aboard){
    if(grounded){emptyLength=0;emptyGoal=null;stopCable();}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
-   if(cableCommand&&!grounded){emptyGoal=null;emptyLength=T.MathUtils.clamp(emptyLength+Math.sign(cableCommand)*performance.reelRate*dt,0,30)}
+   if(cableCommand&&!grounded){emptyGoal=null;emptyLength=T.MathUtils.clamp(emptyLength+Math.sign(cableCommand)*equipment.reelRate*dt,0,30)}
    else if(emptyGoal!==null&&!grounded){const delta=emptyGoal-emptyLength;emptyLength+=Math.sign(delta)*Math.min(Math.abs(delta),4*dt);if(Math.abs(emptyLength-emptyGoal)<.001){emptyLength=emptyGoal;emptyGoal=null}}
    const out=emptyLength>.001;rope.visible=winchHook.visible=out;cablePanel.hidden=!out;overloadSeconds=0;
    if(out){emptySwing=stepSling(emptySwing,emptyLength,dt,vx-previousVx,vz-previousVz,1.8,.48);hook.copy(anchor);hook.x+=emptySwing.x;hook.z+=emptySwing.z;hook.y=Math.min(anchor.y,Math.max(supportSurface(hook.x,hook.z)+.18,anchor.y-Math.sqrt(Math.max(0,emptyLength*emptyLength-emptySwing.x*emptySwing.x-emptySwing.z*emptySwing.z))));winchHook.position.copy(hook);cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());}
@@ -706,7 +706,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(aboard&&truckMission){
   manualWinch.hidden=true;emergency.hidden=false;if(emergencyUntil<=clock)emergency.textContent='Emergency release';
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
- cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=supportSurface(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ),performance.reelRate);cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
+ cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=supportSurface(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ),equipment.reelRate);cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
  if(slingLifted && dt>0){
   const next=stepSling({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,dt,vx-previousVx,vz-previousVz,industrial?difficulty.damping:offshore?1:1.15,industrial?.7:offshore?.65:.55);slingX=next.x;slingZ=next.z;swingVx=next.vx;swingVz=next.vz;
  }
@@ -717,7 +717,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  clearanceText.textContent=(loadSupported?'Load supported · ':'Clearance ')+Math.round(loadClearance/.3048)+' ft';
  if(ly>loadFloor+.35)slingLifted=true;
  const suspended=slingLifted&&ly>loadFloor+.1;
- const stress=slingStress(loadKg,slingRating(loadKg,air[2])*performance.cableMultiplier,Math.hypot(slingX,slingZ),slingLength,Math.hypot(swingVx,swingVz),Math.hypot(vx-previousVx,vz-previousVz)/Math.max(.016,dt),(vy-previousVy)/Math.max(.016,dt),suspended);
+ const stress=slingStress(loadKg,slingRating(loadKg,air[2])*equipment.cableMultiplier,Math.hypot(slingX,slingZ),slingLength,Math.hypot(swingVx,swingVz),Math.hypot(vx-previousVx,vz-previousVz)/Math.max(.016,dt),(vy-previousVy)/Math.max(.016,dt),suspended);
  const overload=overloadStep(overloadSeconds,stress.lift,dt,suspended);overloadSeconds=overload.seconds;
  stressSmooth+=(stress.lift-stressSmooth)*(1-Math.exp(-dt*6));const shown=Math.round(Math.max(stressSmooth,stress.lift));
  stressBar.value=Math.min(100,shown);stressText.textContent=shown+'% · '+Math.round(stress.angle)+'°';stressText.style.color=shown>=90?'#ff8a85':shown>=70?'#ffdc83':'#b7f0c5';
