@@ -19,7 +19,10 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  // With cyclic bank held, retain forward momentum even when the pitch stick is near neutral.
  // Centering both axes still decelerates to a hover; aft cyclic overrides the hold.
  const bankHold=coordination*smooth(Math.abs(lateral),.06,.22)*(1-smooth(-longitudinal,.02,.18));
- const forwardTarget=longitudinal<-.02?longitudinal*speed:Math.max(longitudinal*speed,Math.max(0,forward)*bankHold);
+ // Blend cruise power into the upper forward range so small placement inputs stay gentle.
+ const cruiseGain=precision?1:1+.45*smooth(longitudinal,.3,.9);
+ const commandedForward=longitudinal*speed*cruiseGain;
+ const forwardTarget=longitudinal<-.02?commandedForward:Math.max(commandedForward,Math.max(0,forward)*bankHold);
  const sideTarget=lateral*speed*(1-coordination)/norm;
  pitch+=(-clamp(forwardTarget/speed,-1,1)*((precision?5:18)*Math.PI/180)-pitch)*attitudeBlend;
  // Coordinated turn: omega = g*tan(bank)/airspeed. Fade out near hover and limit rate.
