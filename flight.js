@@ -32,8 +32,11 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  heading+=turn-(moving?manualYaw*.85*dt:0);
  const ch=Math.cos(heading),sh=Math.sin(heading);
  const worldX=sideTarget*ch-forwardTarget*sh,worldZ=-sideTarget*sh-forwardTarget*ch;
- vx=nextVx+(worldX-nextVx)*blend;
- vz=nextVz+(worldZ-nextVz)*blend;
+ // Ease out of fast cruise; deliberate reverse input and precision hover retain braking authority.
+ const easing=!precision&&moving&&longitudinal>=-.02&&forward>forwardTarget;
+ const brakingBlend=easing?1-Math.pow(1-blend,1-.68*smooth(forward,4,15)):blend;
+ vx=nextVx+(worldX-nextVx)*brakingBlend;
+ vz=nextVz+(worldZ-nextVz)*brakingBlend;
  return {vx,vz,heading,roll,pitch,turnRate:dt>0?turn/dt:0};
 }
 export async function fly(id,level,air,s,events,forceClassic=false){
@@ -325,13 +328,13 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴';if(!mapBody.hidden)updateMap()};
  if(fireMission)beacon.position.set(waterSource.x,0,waterSource.z);if(nightSearch)beacon.visible=false;
  updateMap();
- const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1],['Cockpit',0,0,1],['Wide chase',0,10,28]];if(industrial)views.push(['Cargo',0,2,22]);
+ const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1],['Cockpit',0,0,1],['Wide chase',0,10,28]];if(industrial)views.push(['Cargo',0,2,22]);views.push(['Hook',4,2,5]);let autoHookView=false;
  const cockpit=document.createElement('div');cockpit.style.cssText='display:none;position:absolute;inset:0;pointer-events:none;z-index:1';
  cockpit.innerHTML='<svg viewBox="0 0 1000 600" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 0H1000V48L835 35 800 385 1000 465V600H0V465L200 385 165 35 0 48Z" fill="#1e292e" fill-opacity=".91"/><path d="M200 385Q500 460 800 385L1000 465V600H0V465Z" fill="#273238"/><path d="M165 35L200 385M835 35L800 385M500 0V64" stroke="#48565c" stroke-width="9"/><path d="M447 293H479L500 306 521 293H553M500 278V290" fill="none" stroke="#a3e8d5" stroke-width="2" opacity=".85"/><g fill="#142228" stroke="#64767a" stroke-width="2"><rect x="285" y="445" width="205" height="85" rx="7"/><rect x="510" y="445" width="205" height="85" rx="7"/></g><g fill="#afe7cf" font-family="monospace" font-size="20" text-anchor="middle"><text x="388" y="470" id="cockpitSpeed">GS 0 mph</text><text x="388" y="498" id="cockpitAlt">ALT 0</text><text x="612" y="470" id="cockpitHeading">HDG 000</text><text x="612" y="498" id="cockpitFuel">FUEL 0</text></g></svg>';field.append(cockpit);
  const pilotEye=new T.Vector3(),pilotAim=new T.Vector3(),lightWorld=new T.Vector3(),lightAim=new T.Vector3(),survivorRay=new T.Vector3();let cameraFresh=true;
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
  function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null;cameraFresh=true;cockpit.style.display=views[viewIndex][0]==='Cockpit'?'block':'none'}
- field.querySelector('#cameraView').onclick=()=>{viewIndex=(viewIndex+1)%views.length;resetView();msg(views[viewIndex][0]+' view')};
+ field.querySelector('#cameraView').onclick=()=>{autoHookView=false;viewIndex=(viewIndex+1)%views.length;resetView();msg(views[viewIndex][0]+' view')};
  const canvas=renderer.domElement,points=new Map();
  canvas.style.touchAction='none';
  function spacing(){const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -351,7 +354,26 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function finish(ok,reason,bonus=0){const report=ok&&!industrial?flightReport(clock,fuel/fuelCapacity,landingSpeed,sinkRate):null;stop();events.finish(ok,reason,bonus,report)}
  function pause(options=false){if(paused||ended)return;paused=true;keys.clear();stopCable();yawFiltered=0;radio.silence();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(s.tiltCalibrationRequested){delete s.tiltCalibrationRequested;controls.calibrate()}const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},stop)}
  function blur(){keys.clear();pause()}function visibility(){if(document.hidden)blur()}
+ let crateLine=3,loweringCrate=false;
+ function unloadTimber(){
+  if(!aboard)return;
+  rope.visible=winchHook.visible=payload.visible=false;
+  loweringCrate=false;crateLine=3;winch.textContent='Cargo';
+   delivered++;carried=0;aboard=false;
+   if(delivered===1){nextStop();msg('Dispatch: Medics have the supplies. Collect shelter kits at the upstream cache.')}
+   else{beacon.position.set(0,baseY+.3,0);msg('Dispatch: Crew supplied. Return to base.')}
+   noticeUntil=clock+7;
+  if(autoHookView){viewIndex=0;resetView();autoHookView=false}
+ }
+ function enterHookView(){if(precisionHover){viewIndex=views.findIndex(v=>v[0]==='Hook');resetView();autoHookView=true}}
  function action(k){
+ if(timber&&k==='c'&&!paused&&!ended&&aboard){
+  if(loweringCrate){loweringCrate=false;winch.textContent='Lower crate';msg('Retracting cargo cable.');return}
+  if(Math.hypot(x-camp.x,z-camp.z)>9){msg('Fly to the yellow camp circle before lowering the crate.');return}
+  if(y-height(x,z)>25){msg('Descend below 82 ft so the cable can reach the camp.');return}
+  loweringCrate=true;winch.textContent='Retract';enterHookView();msg('Lowering crate. Hold over the yellow circle until it touches down.');return
+ }
+ if(timber&&delivered===2)return;
  if(industrial&&k==='c'&&!paused&&!ended){
  if(aboard){const p=objective(),error=Math.hypot(payload.position.x-p.x,payload.position.z-p.z);if(!releaseReady||error>difficulty.placement){msg('Dispatch: steady the load on the marked platform before release.');return}aboard=false;stopCable();stressSmooth=0;cablePanel.hidden=true;rope.visible=false;slingLifted=false;releaseReady=false;approachCalled=false;payload.position.y=height(payload.position.x,payload.position.z);if(industrialStage===1){precisionError=error;industrialStage=2;loadKg=280;harnessHeight=1.15;payload=new T.Group();scene.add(payload);payload.position.set(pumpSite.x,height(pumpSite.x,pumpSite.z),pumpSite.z);box(0x53605b,0,.14,0,2.2,.28,2.6,payload);ell(0x388785,0,.67,0,.8,.56,1,payload);box(0x777b70,0,.65,1,1,.75,.65,payload);gy=height(pumpSite.x,pumpSite.z);beacon.position.set(pumpSite.x,gy,pumpSite.z);winch.textContent='Attach pump';skipPump.hidden=false;msg('Dispatch: generator received. Optional pump recovery, or return to base.')}else{industrialStage=4;optionalDone=true;beacon.position.set(0,baseY+.3,0);winch.textContent='Delivered';msg('Dispatch: pump received. Return to the helipad.')}return}
  if(industrialStage!==0&&industrialStage!==2)return;const p=objective(),above=y-height(p.x,p.z);if(Math.hypot(x-p.x,z-p.z)>difficulty.pickup){msg('Dispatch: position directly above the marked load.');return}if(above<7.5||above>16||Math.hypot(vx,vz)>2.5||Math.abs(vy)>1.5){msg('Dispatch: steady hover at 25–52 ft above cargo.');return}craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);swingVx=swingVz=0;slingLifted=false;aboard=true;rope.visible=true;skipPump.hidden=true;industrialStage=industrialStage===0?1:3;const d=objective();beacon.position.set(d.x,height(d.x,d.z),d.z);winch.textContent='Release load';msg('Dispatch: sling secured. Climb vertically, then proceed to delivery.');return
@@ -381,7 +403,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);slingX=payload.position.x-anchor.x;slingZ=payload.position.z-anchor.z;slingLength=Math.hypot(slingX,slingZ,anchor.y-payload.position.y-harnessHeight);slingLifted=false;aboard=true;rope.visible=true;beacon.position.set(depot.x,.3,depot.z);winch.textContent='Release';msg('Dispatch: sling attached. Climb, then choose base or repair depot.');return
  }
  if(nightSearch&&!located)msg('Winch deployed. Locate the survivor with your searchlight before they can be picked up.');
- cableDeploy=0.01;rope.visible=true;winchHook.visible=true;msg(timber?'Cargo hook lowering. Hold a steady hover above the crate.':'Winch lowering. Pickup requires a steady hover close to the survivor and within the height window.');
+ enterHookView();cableDeploy=0.01;rope.visible=true;winchHook.visible=true;msg(timber?'Cargo hook lowering. Hold a steady hover above the crate.':'Winch lowering. Pickup requires a steady hover close to the survivor and within the height window.');
  }
  function down(e){if(paused||ended)return;unlockRadio();if(e.key.toLowerCase()==='h'){e.preventDefault();if(!e.repeat)toggleHover();return}if(truckMission&&aboard&&(e.key==='['||e.key===']')){e.preventDefault();if(cablePointer===null){cableKey=e.key;cableCommand=e.key==='['?-1:1}return}let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();if('wasdqerc'.split('').includes(k)){e.preventDefault();keys.add(k);if(!e.repeat)action(k)}if(k==='p'||k==='escape'){e.preventDefault();pause()}}
  function up(e){if(cableKey===e.key)stopCable();keys.delete(({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase())}
@@ -430,10 +452,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(whiteout&&missionStage===0&&Math.hypot(x-ridgePass.x,z-ridgePass.z)<36&&y>height(x,z)+18){missionStage=1;beacon.position.set(target.x,gy,target.z);msg('Ridge cleared. Descend toward the climber’s narrow ledge; hold a steady hover for the winch.')}else if(whiteout&&missionStage===0&&Math.hypot(x-ridgePass.x,z-ridgePass.z)<36&&noticeUntil<=clock){msg('Climb above the crest and pass through the marked notch.')}
  const touchdownFloor=Math.hypot(x,z)<=7.5?padTop:height(x,z);if(!grounded&&y<=touchdownFloor+1.36&&vy<=0){landingSpeed=Math.hypot(vx,vz);sinkRate=-vy;if(vy<-(industrial?difficulty.landing:3.5*rules.tolerance)||landingSpeed>4*(industrial?1:rules.tolerance)){finish(false,'Terrain impact. Slow down and descend gently for a controlled touchdown.');return}const landingV=Math.abs(vy);grounded=true;y=touchdownFloor+1.36;vx=vz=vy=0;if(timber){
   if(aboard&&Math.hypot(x-camp.x,z-camp.z)<=9){
-   delivered++;carried=0;aboard=false;
-   if(delivered===1){nextStop();msg('Dispatch: Medics have the supplies. Collect shelter kits at the upstream cache.')}
-   else{beacon.position.set(0,baseY+.3,0);msg('Dispatch: Crew supplied. Return to base.')}
-   noticeUntil=clock+7;
+   unloadTimber();
   }else if(delivered===2&&Math.hypot(x,z)<=7.5){finish(true,'Medical supplies and shelter kits delivered. The Timberline crew is safe for the night.');return}
   else msg(aboard?'Touch down in the yellow circle beside the ranger hut.':'Lift off and follow the marker.');
  }else if(industrial){if(aboard){finish(false,'Aircraft landed with a suspended load. Release cargo safely before landing.');return}if(Math.hypot(x,z)<=7.5&&(industrialStage===2||industrialStage===4)){const bonus=(optionalDone?750:0)+(maxSwing<18?350:0)+(precisionError<difficulty.placement*.5?300:0)+(fuel>fuelCapacity*.25?250:0)+(landingV<1.5?200:0)+300;finish(true,'Generator delivered and aircraft safely returned. '+(optionalDone?'Optional pump recovered. ':'')+'Skill and optional bonuses: '+bonus+' CR.',Math.round((2500+bonus)*difficulty.reward)-2500);return}msg('Dispatch: lift off to continue the airlift.');}else if(whiteout&&missionStage===2&&Math.hypot(x-aidStation.x,z-aidStation.z)<12){missionStage=3;aboard=false;target.x=optionalRescue.x;target.z=optionalRescue.z;gy=height(target.x,target.z);payload.position.set(target.x,gy,target.z);payload.visible=true;beacon.position.set(target.x,gy,target.z);beacon.visible=true;msg('Patient transferred. Optional ranger rescue is available; return to base to stand down.')}else if(Math.hypot(x,z)<=7.5){if(depotDelivered){finish(true,'Utility vehicle delivered to the repair depot. Aircraft safely back at base.',350);return}if(whiteout&&missionStage===2&&aboard){msg('The climber needs transfer at the mountain aid station first.');return}if(whiteout&&missionStage===3&&!aboard){finish(true,'Primary rescue complete. You delivered the climber safely and chose to stand down before the storm.');return}if(aboard){if(whiteout&&missionStage===4){finish(true,'Full rescue complete. Both stranded people are safe, and you returned to base.',300);return}if(multi&&!collectTogether&&stopIndex+1<stops.length){delivered++;carried=0;nextStop();msg('Delivery '+delivered+'/'+stops.length+' complete. Lift off for the next site.')}else{finish(true,multi?'All '+stops.length+' objectives complete. Safe return to base.':'Safe delivery at base. Dispatch has cleared your aircraft for its next flight.');return}}else msg(carried?'Survivor aboard. The remaining pickup is still waiting.':'Back at base. The pickup is still waiting.')}else msg(whiteout&&missionStage===2?'Land inside the marked mountain aid station to transfer the patient.':'Landed away from base. Lift off to continue.')}
@@ -453,10 +472,21 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(stageAllowsPickup&&(!nightSearch||located)&&distToPerson<=(id===0&&stopIndex===0?pickupRadius*1.65:pickupRadius)&&!tooHigh&&!tooLow&&steady&&(carried+1)*loadKg<=air[2]){hoist=hoistDuration;pickupStart.copy(payload.position);msg(timber?'Crate attached. Hold position while it lifts.':'Pickup zone reached. Survivor secured; winch retracting.');}
  }
  if(hoist){hoist=Math.max(0,hoist-dt);const t=T.MathUtils.smoothstep(1-hoist/hoistDuration,0,1);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
-  payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,anchor.y-harnessHeight-.15,t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
+  payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,Math.max(pickupStart.y,anchor.y-harnessHeight-(timber?3:.15)),t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
-  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent=timber?'Cargo':'Winch';if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Follow the blue creek uphill. Their partner is on the ledge above the bend.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;if(timber){beacon.position.set(camp.x,height(camp.x,camp.z),camp.z);msg('Dispatch: Crate secured. Cross the washed-out road bridge and land at the ranger hut.');noticeUntil=clock+7}else{beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}}
- }if(aboard&&truckMission){
+  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent=timber?'Lower crate':'Winch';if(autoHookView){viewIndex=0;resetView();autoHookView=false}if(multi)carried++;payload.visible=rope.visible=false;if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Follow the blue creek uphill. Their partner is on the ledge above the bend.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;if(timber){beacon.position.set(camp.x,height(camp.x,camp.z),camp.z);msg('Dispatch: Crate secured. Cross the washed-out road bridge and lower the crate into the yellow circle at the ranger hut.');noticeUntil=clock+7}else{beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}}
+ }if(timber&&aboard){
+  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
+  crateLine=T.MathUtils.clamp(crateLine+(loweringCrate?3:-4)*dt,3,26);
+  const floor=height(anchor.x,anchor.z);
+  payload.visible=rope.visible=winchHook.visible=true;
+  payload.position.set(anchor.x,Math.max(floor,anchor.y-crateLine-harnessHeight),anchor.z);
+  hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);
+  cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);
+  rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>.001)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
+  if(loweringCrate&&Math.hypot(anchor.x-camp.x,anchor.z-camp.z)<=9&&payload.position.y<=floor+.05&&Math.hypot(vx,vz)<3)unloadTimber();
+ }
+ if(aboard&&truckMission){
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
  cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=Math.hypot(loadX,loadZ)<=7.5?padTop:height(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ));cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
  if(slingLifted && dt>0){
@@ -477,10 +507,10 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);
  const groundSpeed=Math.round(Math.hypot(vx,vz)*2.2369362920544);const inCockpit=views[viewIndex][0]==='Cockpit';
  if(inCockpit){const nose=s.craft===4?-4.65:s.craft===3?-4.6:s.craft===2?-2.55:s.craft===1?-1.85:-2.4;craft.updateMatrixWorld(true);pilotEye.set(0,.57,nose);craft.localToWorld(pilotEye);pilotAim.set(Math.sin(orbitYaw)*-35,.57+orbitPitch*22,nose-35*Math.cos(orbitYaw));craft.localToWorld(pilotAim);camera.position.copy(pilotEye);camera.up.set(Math.sin(craft.rotation.z),Math.cos(craft.rotation.z),0);camera.lookAt(pilotAim);cockpit.querySelector('#cockpitSpeed').textContent='GS '+groundSpeed+' mph';cockpit.querySelector('#cockpitAlt').textContent='ALT '+Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048))+' ft';cockpit.querySelector('#cockpitHeading').textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';cockpit.querySelector('#cockpitFuel').textContent='FUEL '+(Math.ceil(fuel/3.785411784*10)/10).toFixed(1)+' gal';}
- else{const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);
- cameraOffset.set(Math.sin(azimuth)*horizontal,radius*Math.sin(elevation),Math.cos(azimuth)*horizontal).add(craft.position);
+ else{const hookView=views[viewIndex][0]==='Hook';const focus=hookView?(winchHook.visible?winchHook.position:rope.visible?hook:craft.position):craft.position;const [,cx,cy,cz]=views[viewIndex],radius=Math.hypot(cx,cy,cz)*zoom,azimuth=Math.atan2(cx,cz)+craft.rotation.y+orbitYaw,elevation=T.MathUtils.clamp(Math.atan2(cy,Math.hypot(cx,cz))+orbitPitch,.08,1.54),horizontal=radius*Math.cos(elevation);
+ cameraOffset.set(Math.sin(azimuth)*horizontal,radius*Math.sin(elevation),Math.cos(azimuth)*horizontal).add(focus);
  if(cameraFresh)camera.position.copy(cameraOffset);else camera.position.lerp(cameraOffset,1-Math.exp(-dt*11));camera.position.y=Math.max(camera.position.y,height(camera.position.x,camera.position.z)+.6);
- cameraAim.set(x,industrial&&views[viewIndex][0]==='Cargo'&&aboard?(y+payload.position.y)*.5:y+.65,z);camera.up.set(0,1,0);camera.lookAt(cameraAim)}cameraFresh=false;
+ cameraAim.set(x,industrial&&views[viewIndex][0]==='Cargo'&&aboard?(y+payload.position.y)*.5:y+.65,z);if(hookView)cameraAim.copy(focus);camera.up.set(0,1,0);camera.lookAt(cameraAim)}cameraFresh=false;
  if(rain){rain.position.set(x,y-10,z);let p=rain.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3]+=Math.cos(windAngle)*gust*dt*2;p.array[i*3+2]+=Math.sin(windAngle)*gust*dt*2;if(p.array[i*3]>40)p.array[i*3]-=80;if(p.array[i*3]<-40)p.array[i*3]+=80;if(p.array[i*3+2]>40)p.array[i*3+2]-=80;if(p.array[i*3+2]<-40)p.array[i*3+2]+=80;p.array[i*3+1]-=dt*(weather==='Snow'?2:15);if(p.array[i*3+1]<0)p.array[i*3+1]+=45}p.needsUpdate=true}
  if(quality.detail){clouds.children.forEach(o=>{o.position.x+=Math.cos(windAngle)*dt*(1+wind);o.position.z+=Math.sin(windAngle)*dt*(1+wind);if(o.position.x>560)o.position.x-=1120;if(o.position.x<-560)o.position.x+=1120;if(o.position.z>560)o.position.z-=1120;if(o.position.z<-560)o.position.z+=1120});if(waterTex){waterTex.offset.x=(clock*.009)%1;waterTex.offset.y=(clock*.016)%1}waveMarks.forEach((o,j)=>{o.scale.y=.02+Math.sin(clock*1.8+j)*.007;o.position.y=-.035+Math.sin(clock*1.5+j)*.015});strobe.visible=clock%1.25<.18;lightning.intensity=weather==='Storm'&&clock%13>12.65&&clock%13<12.79?34000:0}else lightning.intensity=0;
  if(boatMission){wake.visible=quality.detail>=1;wake.position.set(boat.position.x,.025,boat.position.z);wake.rotation.y=boat.rotation.y;wake.children.forEach((o,j)=>{o.scale.setScalar(1+.08*Math.sin(clock*3+j))})}
@@ -498,7 +528,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(!industrial&&aboard&&truckMission&&!slingLifted&&noticeUntil<=clock)tip.textContent='Sling attached · climb vertically to lift the vehicle';if(multi&&noticeUntil<=clock)tip.textContent=(collectTogether?'Aboard '+carried: 'Delivered '+delivered)+'/'+stops.length+' · '+tip.textContent;
  if(timber&&noticeUntil<=clock&&!hoist&&!cableDeploy&&!cableDown){
   const place=delivered===2?'Base':aboard?'Ranger hut':delivered?'Upstream cache':'Trail depot';
-  tip.textContent=aboard&&dist<10?'Descend gently inside the yellow circle to unload':delivered===2&&dist<8?'Land at base to finish':!aboard&&delivered<2&&dist<pickupRadius?'Hover 10–52 ft above the crate and tap Cargo':dir+' '+place+' · '+Math.round(dist/.3048)+' ft';
+  tip.textContent=aboard&&dist<10?(loweringCrate?'Lowering crate · hold steady over the circle':'Tap Lower crate over the yellow circle, or land to unload'):delivered===2&&dist<8?'Land at base to finish':!aboard&&delivered<2&&dist<pickupRadius?'Hover 10–52 ft above the crate and tap Cargo':dir+' '+place+' · '+Math.round(dist/.3048)+' ft';
  }
  if(personWinch){
   const show=Boolean(cableDown||cableDeploy||hoist||aboard||carried>0);winchStatus.hidden=!show;
