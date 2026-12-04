@@ -660,7 +660,11 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind),windAngle=id*.93+.7;
  const ridgeGust=whiteout?Math.max(0,1-Math.hypot(x-ridgePass.x,z-ridgePass.z)/105)*.42:0;const gust=(wind+missionWind+ridgeGust)*(.8+.35*Math.sin(clock*.8+id)+.22*Math.sin(clock*2.1));
  if(moving){vx+=Math.cos(windAngle)*gust*dt*3*assist.wind;vz+=Math.sin(windAngle)*gust*dt*3*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
- if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}x=T.MathUtils.clamp(x+vx*dt,world.minX,world.maxX);z=T.MathUtils.clamp(z+vz*dt,world.minZ,world.maxZ);y=Math.min(120,y+vy*dt);
+ if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
+ const edgeBraking=carryingExternal?3:5;
+ vx=boundaryVelocity(x,vx,world.minX,world.maxX,edgeBraking,dt);
+ vz=boundaryVelocity(z,vz,world.minZ,world.maxZ,edgeBraking,dt);
+ x=T.MathUtils.clamp(x+vx*dt,world.minX,world.maxX);z=T.MathUtils.clamp(z+vz*dt,world.minZ,world.maxZ);y=Math.min(120,y+vy*dt);
  if(offshore&&!grounded&&shipDeck(x,z,ship)&&y<=ship.y+1.36&&vy<=ship.vy){if(offshoreStage===2&&shipLanding(ship,x,z,vx,vz,vy)){landingSpeed=Math.hypot(vx-ship.vx,vz-ship.vz);sinkRate=Math.abs(vy-ship.vy);finish(true,'Equipment delivered and safe landing on the moving supply ship.');return}finish(false,'Unsafe ship touchdown. Match deck speed and land inside the marked circle after delivery.');return}
  if(offshore&&!grounded&&insideDeck(x,z,platform,14,14)&&y<platform.y+1.36){finish(false,'Offshore platform impact. Keep the aircraft clear.');return}
  if((region===2||fireMission||id===1)&&height(x,z)<-.2&&y<1.4){finish(false,'Water impact. Stay above the surface.');return}
@@ -811,4 +815,12 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(truckMission)syncAirliftHandoff();
  last=performance.now();if(restored){msg('Flight checkpoint restored. Resume when ready.');pause();}
  frame(last)
+}
+
+function boundaryVelocity(position, velocity, min, max, braking, dt) {
+ const distance=Math.max(0,velocity<0?position-min:max-position);
+ // Reserve a full step of travel before applying the stopping-distance limit.
+ const step=braking*dt;
+ const limit=Math.sqrt(step*step+2*braking*distance)-step;
+ return Math.sign(velocity)*Math.min(Math.abs(velocity),limit);
 }
