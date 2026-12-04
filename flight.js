@@ -658,7 +658,6 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   craft.rotation.x+=T.MathUtils.clamp(motion.pitch-craft.rotation.x,-maxPitchStep,maxPitchStep);
  }else craft.rotation.x=motion.pitch;
  let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*handlingLoad);if(climb>0)climb*=fault.power;climb=T.MathUtils.clamp(climb,-assist.climb,assist.climb);vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
- const carryingExternal=aboard&&truckMission&&slingLifted;
 
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65})[weather]??.12;
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
