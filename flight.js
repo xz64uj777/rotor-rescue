@@ -650,8 +650,13 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const assist=precisionProfile(precisionHover),blend=1-Math.exp(-dt*(precisionHover?Math.max(response,assist.response):response)),speed=Math.min(assist.speed,air[3]/12*(1-.25*handlingLoad));
  const previousVx=vx,previousVz=vz,previousVy=vy;const desiredYaw=s.yaw&&moving?yawCommand(controls.yaw,s.yawGain,precisionHover):0;yawFiltered+=(desiredYaw-yawFiltered)*(1-Math.exp(-dt*9));
  let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.rollGain)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.pitchGain)*(s.invertZ?-1:1);
+ const carryingExternal=aboard&&truckMission&&slingLifted;
+ const loadedManual=moving&&carryingExternal&&!precisionHover;
  const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,yawFiltered,dt,speed,blend,moving,precisionHover);
- vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;craft.rotation.x=motion.pitch;
+ vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;if(loadedManual){
+  const maxPitchStep=18*Math.PI/180*dt;
+  craft.rotation.x+=T.MathUtils.clamp(motion.pitch-craft.rotation.x,-maxPitchStep,maxPitchStep);
+ }else craft.rotation.x=motion.pitch;
  let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*handlingLoad);if(climb>0)climb*=fault.power;climb=T.MathUtils.clamp(climb,-assist.climb,assist.climb);vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
  const carryingExternal=aboard&&truckMission&&slingLifted;
 
@@ -667,7 +672,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   vz+=Math.sin(windAngle)*drift;
   vy+=Math.min(4,wind)*.22*Math.sin(clock*1.8)*assist.wind*blend;
  }
- if(moving&&(carryingExternal||precisionHover)){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,carryingExternal?loadFraction:0);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
+ if(moving&&(carryingExternal||precisionHover)){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,carryingExternal?loadFraction:0,loadedManual?Math.max(0,dz):0);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
  const edgeBraking=carryingExternal?3:5;
  vx=boundaryVelocity(x,vx,world.minX,world.maxX,edgeBraking,dt);
