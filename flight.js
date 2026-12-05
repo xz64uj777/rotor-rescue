@@ -533,6 +533,13 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function msg(t){notice=t;noticeUntil=clock+2.4;if(t.startsWith('Dispatch:'))radio.say(t.slice(10).trim(),/clear to release|fuel reserve low|load swing/i.test(t));}
  const calibration={};let controls=flightControls(field,s,msg,calibration);let controlConfig=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');
  function stop(){window.removeEventListener('pagehide',pageHideCheckpoint);stopCable();radio.dispose();field.removeEventListener('pointerdown',unlockRadio,true);field.removeEventListener('pointerdown',syncAudio,true);controls.stop();ended=true;cancelAnimationFrame(raf);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);window.removeEventListener('resize',size);document.removeEventListener('visibilitychange',visibility);audio.dispose();let geos=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)materials.add(o.material)});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());waterMaterial.dispose();discMat.dispose();wakeMaterial.dispose();sun.shadow.map?.dispose();shadowTexture.dispose();cargoShadowMat.map.dispose();renderer.dispose();renderer.forceContextLoss?.();field.innerHTML='';field.hidden=true}
+ const trackReadout=document.createElement('small');
+ trackReadout.title='Arrow relative to your view. Estimated distance with full opposing cyclic in still air.';
+ const trackArrow=document.createElement('span');
+ trackArrow.textContent='↑';trackArrow.style.display='inline-block';
+ const trackDistance=document.createTextNode('');
+ trackReadout.append(trackArrow,trackDistance);speedReadout.after(trackReadout);
+ const viewDirection=new T.Vector3();let nextTrackUpdate=0;
  const sinkGauge=document.createElement('small');
  sinkGauge.className='sink-gauge';
  (field.querySelector('.axis-thrust')||altReadout.parentElement).append(sinkGauge);
@@ -908,6 +915,17 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const nav=rescueMission?objective():nightSearch&&!located&&!aboard?searchZone():beacon.position,tx=nav.x-x,tz=nav.z-z,dist=Math.hypot(tx,tz),dir=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(Math.atan2(tx*hc-tz*hs,-(tx*hs+tz*hc))/(Math.PI/4))+8)%8];
  const bearing=(Math.atan2(-Math.cos(windAngle),Math.sin(windAngle))*180/Math.PI+360)%360,windFrom=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8],windArrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(bearing/45)+4)%8];
  if(!sinkGauge.isConnected)(field.querySelector('.axis-thrust')||altReadout.parentElement).append(sinkGauge);
+ trackReadout.hidden=!s.trackAid||!moving||groundSpeed<2;
+ if(!trackReadout.hidden){
+  camera.getWorldDirection(viewDirection);
+  const angle=Math.atan2(vx,-vz)-Math.atan2(viewDirection.x,-viewDirection.z);
+  trackArrow.style.transform='rotate('+angle+'rad)';
+  if(clock>=nextTrackUpdate){
+  nextTrackUpdate=clock+.25;
+  const distance=estimateBrakeDistance(vx,vz,speed,response,suspendedCargo,loadFraction,precisionHover);
+  trackDistance.nodeValue='  ~'+Math.round(distance/.3048)+' ft to stop';
+  }
+ }
  const sink=Math.max(0,-vy);
  sinkGauge.textContent=!grounded&&y-touchdownFloor<26&&sink>.05
   ? (sink>sinkLimit?'FAST ↓ ': '↓ ')+Math.round(sink*60/.3048)+' ft/min' : '';
@@ -994,4 +1012,21 @@ function approachEdge(position,velocity,min,max,dt){
  const remaining=Math.max(0,velocity<0?position-min:max-position);
  const brakeRate=3,step=brakeRate*dt;
  return Math.sign(velocity)*Math.min(Math.abs(velocity),Math.sqrt(step*step+2*brakeRate*remaining)-step);
+}
+
+// Predict a full opposing input along the current ground track in still air.
+function estimateBrakeDistance(vx,vz,targetSpeed,response,suspended,load,precision){
+ let speed=Math.hypot(vx,vz),distance=0;
+ const step=.1,blend=1-Math.exp(-step*response);
+ const command={x:0,z:-1,strength:1,precision};
+ while(speed>.05){
+  const previous={vx:0,vz:speed,vy:0};
+  const requested={vx:0,vz:speed-(speed+targetSpeed)*blend,vy:0};
+  const result=suspended?suspendedVelocity(previous,requested,step,load,command):flightMomentum(previous,requested,step,command);
+  const next=Math.max(0,result.vz);
+  if(next>=speed)break;
+  distance+=(speed+next)*.5*step*Math.min(1,speed/(speed-result.vz));
+  speed=next;
+ }
+ return distance;
 }
