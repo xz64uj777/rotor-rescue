@@ -5,7 +5,7 @@ export const upgradeSpecs=Object.freeze({
  winch:{name:'High-speed winch',description:'Raises manual reel speed by 20% per level.',cost:350,step:200}
 });
 const level=v=>Math.min(3,Math.max(0,Math.floor(Number(v)||0)));
-export function migrateUpgrades(existing,legacy=0,count=5){
+export function migrateUpgrades(existing,legacy=0,count=6){
  const result={};
  for(let i=0;i<count;i++){const u=existing?.[i];result[i]={fuel:level(u?.fuel??legacy),cable:level(u?.cable),winch:level(u?.winch)}}
  return result;
@@ -13,6 +13,18 @@ export function migrateUpgrades(existing,legacy=0,count=5){
 export function aircraftPerformance(upgrades,index){
  const u=upgrades?.[index]||{};
  return {fuelLitres:20*level(u.fuel),cableMultiplier:1+.15*level(u.cable),reelRate:1.8*(1+.2*level(u.winch))};
+}
+const handlingProfiles=Object.freeze([
+ {speed:1,response:1,yaw:1,receiver:1},
+ {speed:1.03,response:1.16,yaw:1.12,receiver:1.08},
+ {speed:.98,response:.94,yaw:.91,receiver:.94},
+ {speed:.93,response:.84,yaw:.82,receiver:.92},
+ {speed:.82,response:.72,yaw:.75,receiver:.86},
+ {speed:1.08,response:1.12,yaw:1.09,receiver:1.15}
+]);
+export function aircraftFlightProfile(index){
+ const profile=handlingProfiles[index]||handlingProfiles[0];
+ return {...profile};
 }
 export function buyUpgrade(upgrades,owned,index,key,credits){
  const spec=Object.hasOwn(upgradeSpecs,key)?upgradeSpecs[key]:null;
