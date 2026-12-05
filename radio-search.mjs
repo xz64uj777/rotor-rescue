@@ -45,21 +45,23 @@ export function radioReading({
   weather = 'Fog',
   seed = 0,
   quality = 1,
+  support = 0,
 } = {}) {
-  if (![time, range, bearing, windBearing, windStrength, seed, quality].every(Number.isFinite)) return { ...SILENT };
+  if (![time, range, bearing, windBearing, windStrength, seed, quality, support].every(Number.isFinite)) return { ...SILENT };
   if (time < 0 || range < 0 || range > MAX_RANGE_METERS ||
       windStrength < 0 || windStrength > 1 || quality < 0 || quality > 1 ||
       !Object.hasOwn(WEATHER_FACTOR, weather)) return { ...SILENT };
 
+  const assistance=Math.max(0,Math.min(3,support));
   const pulseIndex = Math.floor(time / CYCLE_SECONDS);
   const phase = time - pulseIndex * CYCLE_SECONDS;
   // Seed shifts the cycle phase by a fixed sub-second amount, without random runtime state.
   const phaseShift = stableUnit(seed, 0, 0) * 0.8;
   const pulsePhase = (phase + phaseShift) % CYCLE_SECONDS;
-  if (pulsePhase >= ON_SECONDS) return { ...SILENT };
+  if (pulsePhase >= ON_SECONDS + .5*assistance) return { ...SILENT };
 
   const distanceFactor = Math.max(0, 1 - range / MAX_RANGE_METERS);
-  const signal = quality * WEATHER_FACTOR[weather] * distanceFactor;
+  const signal = Math.min(1,quality*(1+.15*assistance)) * WEATHER_FACTOR[weather] * distanceFactor;
   let strength = 'SILENT';
   if (signal >= 0.62) strength = 'STRONG';
   else if (signal >= 0.32) strength = 'FAIR';
@@ -70,7 +72,7 @@ export function radioReading({
   // a deterministic ±22.5° wobble. Quantizing to 45° sectors hides target precision.
   const windDrift = Math.sin((windBearing - bearing) * Math.PI / 180) * windStrength * 35;
   const wobble = (stableUnit(seed, pulseIndex, 1) * 2 - 1) * (7 + (1 - WEATHER_FACTOR[weather]) * 24);
-  const noisyBearing = wrapDegrees(bearing + windDrift + wobble);
+  const noisyBearing = wrapDegrees(bearing + (windDrift + wobble)*(1-.18*assistance));
   const sector = Math.round(noisyBearing / 45) % COMPASS_8.length;
   return { active: true, strength, heading: COMPASS_8[sector] };
 }
