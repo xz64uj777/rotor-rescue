@@ -1,3 +1,4 @@
+import {relativeOffset,forecastCargo,clearanceAbove} from './cargo-guidance.mjs?v=rotor52';
 import {slingPickup} from './sling-pickup.mjs?v=rotor51b';
 import * as roofContract from './rooftop-mission.mjs?v=rotor42';
 import * as gridContract from './grid-mission.mjs?v=rotor49';
@@ -517,7 +518,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
 
  }
 
- function beginCargoDrop(reason,dx,dz,dy){clearCheckpoint();brokenDrop={age:0,vx:dx,vz:dz,vy:dy,reason};aboard=false;rope.visible=winchHook.visible=false;hookShortcut.hidden=manualWinch.hidden=emergency.hidden=true;winch.disabled=true;stopCable();for(const b of cablePanel.querySelectorAll('button'))b.disabled=true;stressText.textContent=reason.toUpperCase();tip.textContent=reason.toUpperCase()+' · CARGO LOST';msg('Dispatch: '+reason+'. Cargo lost.');}
+ function beginCargoDrop(reason,dx,dz,dy){if(predictionRing)predictionRing.visible=false;cargoData.hidden=true;cargoToggle.hidden=true;normalSpeedLabel.hidden=speedReadout.hidden=false;clearCheckpoint();brokenDrop={age:0,vx:dx,vz:dz,vy:dy,reason};aboard=false;rope.visible=winchHook.visible=false;hookShortcut.hidden=manualWinch.hidden=emergency.hidden=true;winch.disabled=true;stopCable();for(const b of cablePanel.querySelectorAll('button'))b.disabled=true;stressText.textContent=reason.toUpperCase();tip.textContent=reason.toUpperCase()+' · CARGO LOST';msg('Dispatch: '+reason+'. Cargo lost.');}
  function pickupCheck(){return slingPickup({grounded,deployed:emptyLength>.001&&emptyGoal!==0,anchor,hook,target:{x:payload.position.x,y:payload.position.y+harnessHeight,z:payload.position.z},rangeLimit:Math.min(3,pickupRadius),speed:Math.hypot(vx,vz),verticalSpeed:vy,capacity:air[2],mass:loadKg})}
  function action(k){
  if(brokenDrop)return;
@@ -630,6 +631,36 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    cargoShadowPos.setXYZ(k,wx,(roof?floor:offshore?supportSurface(wx,wz):Math.hypot(wx,wz)<=7.5?padTop:height(wx,wz))+.095,wz);
   }
   cargoShadowPos.needsUpdate=true;
+ }
+ // Optional compact instrument replaces the speed card contents, keeping the main view clear.
+ let cargoGuidanceOpen=false;
+ const speedCard=speedReadout.parentElement,normalSpeedLabel=speedCard.querySelector('span');
+ const cargoToggle=document.createElement('button');cargoToggle.type='button';cargoToggle.className='cargo-instrument-toggle';cargoToggle.hidden=true;cargoToggle.textContent='Hook data';cargoToggle.setAttribute('aria-pressed','false');
+ const cargoData=document.createElement('section');cargoData.className='cargo-instrument';cargoData.hidden=true;
+ cargoData.innerHTML='<span class="cargo-instrument-title">HOOK GUIDANCE</span><strong class="cargo-offset">—</strong><span class="cargo-clearance">—</span><span class="cargo-relative">—</span><span class="cargo-forecast">—</span>';
+ const cargoTitle=cargoData.querySelector('.cargo-instrument-title'),cargoOffset=cargoData.querySelector('.cargo-offset'),cargoClearance=cargoData.querySelector('.cargo-clearance'),cargoRelative=cargoData.querySelector('.cargo-relative'),cargoForecast=cargoData.querySelector('.cargo-forecast');
+ if(truckMission){speedCard.append(cargoData,cargoToggle);cargoToggle.onclick=()=>{cargoGuidanceOpen=!cargoGuidanceOpen;updateCargoGuidance(rope.visible)};}
+ const predictionRing=truckMission?new T.Mesh(new T.RingGeometry(.62,.85,32),new T.MeshBasicMaterial({color:0x67e6ff,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})):null;
+ if(predictionRing){predictionRing.rotation.x=-Math.PI/2;predictionRing.visible=false;predictionRing.renderOrder=3;scene.add(predictionRing);}
+ function updateCargoGuidance(lineOut){
+  const phase=currentAirliftPhase(),available=lineOut&&!phase.returning&&!brokenDrop,show=available&&cargoGuidanceOpen;
+  cargoToggle.hidden=!available;cargoToggle.setAttribute('aria-pressed',String(show));cargoToggle.textContent=show?'Speed '+Math.round(Math.hypot(vx,vz)*2.2369362920544)+' mph':'Hook data';
+  cargoData.hidden=!show;normalSpeedLabel.hidden=speedReadout.hidden=show;predictionRing.visible=false;
+  if(!show)return;
+  const p=aboard?payload.position:hook,d=aboard?objective():{x:payload.position.x,z:payload.position.z,y:payload.position.y+harnessHeight};
+  const targetY=aboard?(Number.isFinite(d.y)?d.y:supportSurface(d.x,d.z)):d.y,offset=relativeOffset(p,d,craft.rotation.y),ft=m=>Math.round(m/.3048);
+  const localFloor=supportSurface(p.x,p.z),vertical=p.y-targetY;
+  cargoTitle.textContent=aboard?'LOAD GUIDANCE':'HOOK GUIDANCE';
+  cargoOffset.textContent=ft(offset.range)+' ft '+offset.direction;
+  cargoClearance.textContent='Ground '+ft(clearanceAbove(p,localFloor))+' ft';
+  cargoRelative.textContent=Math.abs(vertical)<.15?'At target height':(vertical>0?'Above target ':'Below target ')+ft(Math.abs(vertical))+' ft';
+  cargoForecast.hidden=!(aboard&&slingLifted&&!loadSupported);
+  if(!cargoForecast.hidden){
+   const predicted=forecastCargo({anchor,velocity:{x:vx,z:vz},swing:{x:slingX,z:slingZ,vx:swingVx,vz:swingVz},length:slingLength,damping:industrial?difficulty.damping:offshore?1:1.15,limit:industrial?.7:offshore?.65:.55},stepSling);
+   const estimate=relativeOffset(predicted,d,craft.rotation.y);
+   cargoForecast.textContent='1s est. '+ft(estimate.range)+' ft '+estimate.direction;
+   if(offset.range<=35&&estimate.range<=35){predictionRing.position.set(predicted.x,supportSurface(predicted.x,predicted.z)+.13,predicted.z);predictionRing.visible=true;}
+  }
  }
  let slowFrames=0;const cameraOffset=new T.Vector3(),cameraAim=new T.Vector3(),hookFocus=new T.Vector3();function frame(now){if(ended)return;raf=requestAnimationFrame(frame);if(paused)return;let elapsed=(now-last)/1000;if(elapsed>.055){if(++slowFrames>=12&&renderer.getPixelRatio()>.65){renderer.setPixelRatio(Math.max(.65,renderer.getPixelRatio()*.83));slowFrames=0}}else slowFrames=Math.max(0,slowFrames-1);let dt=Math.min(.085,Math.max(0,elapsed));last=now;clock+=dt;if(!grounded)airborneSeconds+=dt;if(plannedFault&&!activeFault&&airborneSeconds>=plannedFault.at&&!grounded&&!aboard&&!hoist&&!cableDeploy&&!cableDown&&y-supportSurface(x,z)>12){activeFault=plannedFault.type;faultNotice.hidden=false;faultNotice.textContent=activeFault==='power'?'ENGINE POWER REDUCED · LAND SAFELY':'HYDRAULIC RESPONSE REDUCED · LAND SAFELY';msg('Dispatch: '+(activeFault==='power'?'Engine power reduced.':'Hydraulic response reduced.')+' Find a clear landing area and land gently.');}
  if(offshore){ship=shipPose(clock);vessel.position.set(ship.x,ship.y,ship.z);vessel.rotation.y=ship.heading;if(offshoreStage===2)beacon.position.set(ship.x,ship.y+.3,ship.z);}
@@ -746,6 +777,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
  }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
  const lineOut=rope.visible;
+ if(truckMission)updateCargoGuidance(lineOut);
  if(hookShortcut.hidden===lineOut)hookShortcut.hidden=!lineOut;
  if(!lineOut&&viewIndex===hookIndex){viewIndex=previousView;resetView()}
  const hookSelected=viewIndex===hookIndex;

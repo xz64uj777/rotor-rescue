@@ -80,3 +80,12 @@
  #flight.has-thrust .sling-panel{padding:4px;gap:2px 5px}
  #flight.has-thrust:has(.sling-panel:not([hidden])) .flightmap{right:196px}
 }
+
+/* Rotor52: optional left-side cargo instrument; no change to the reel/thrust controls. */
+#flight .cargo-instrument-toggle{pointer-events:auto;min-height:44px;padding:4px 6px;color:#fff;background:#29463e;border:1px solid #ffffff55;border-radius:5px;font:700 11px system-ui;touch-action:manipulation}
+#flight .cargo-instrument-toggle[aria-pressed=true]{border-color:#67e6ff}
+#flight .cargo-instrument{display:grid;gap:3px;font-variant-numeric:tabular-nums}
+#flight .cargo-instrument span{font-size:10px;letter-spacing:0}
+#flight .cargo-instrument .cargo-forecast{color:#67e6ff}
+#flight .cargo-instrument[hidden],#flight .cargo-instrument-toggle[hidden],#flight .flight-readouts [hidden]{display:none}
+@media(max-height:460px) and (min-width:561px){#flight .cargo-instrument-toggle{min-height:44px}#flight .cargo-instrument span{font-size:9px}}
