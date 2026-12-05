@@ -671,7 +671,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   vz+=Math.sin(windAngle)*drift;
   vy+=Math.min(4,wind)*.22*Math.sin(clock*1.8)*assist.wind*blend;
  }
- if(moving&&(carryingExternal||precisionHover)){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,carryingExternal?loadFraction:0,loadedManual?Math.max(0,dz):0);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
+ if(moving&&precisionHover){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,carryingExternal?loadFraction:0);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
  const edgeBraking=carryingExternal?3:5;
  vx=boundaryVelocity(x,vx,world.minX,world.maxX,edgeBraking,dt);
