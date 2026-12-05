@@ -1,4 +1,4 @@
-import {rescuePatients,rescueHospital,rescueState,rescueDestination,rescueScan,rescueHoisted,rescueLanding,rescueBonus} from './broken-ridge.mjs?v=rotor54';
+import {rescuePatients,rescueHospital,rescueState,rescueDestination,rescueScan,rescueHoisted,rescueLanding,rescueBonus,rescuePatient,lastKnown,rescueSignal} from './broken-ridge.mjs?v=rotor54a';
 import {createFlightRecorder} from './flight-recorder.mjs?v=rotor53';
 import {relativeOffset,forecastCargo,clearanceAbove} from './cargo-guidance.mjs?v=rotor52';
 import {slingPickup} from './sling-pickup.mjs?v=rotor51b';
@@ -54,6 +54,7 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
 export async function fly(id,level,air,s,events,forceClassic=false){
  const industrial=id===9,gridMission=id===11,roofMission=id===3||gridMission,offshore=id===10,rescueMission=id===12;
  let rescue=rescueMission?rescueState():null;
+ const rescueSites=rescueMission?[rescuePatients[0],rescuePatients[1],rescuePatient({...rescue,delivered:2})]:[];
  const {rooftopJobs,rooftopState,rooftopAttach,rooftopRelease,rooftopSettlement,roofSurface}=gridMission?{rooftopJobs:gridContract.gridJobs,rooftopState:gridContract.gridState,rooftopAttach:gridContract.gridAttach,rooftopRelease:gridContract.gridRelease,rooftopSettlement:gridContract.gridSettlement,roofSurface:gridContract.gridSurface}:roofContract;let offshoreStage=0,ship=offshore?shipPose(0):null;
  let roofState=roofMission?rooftopState():null;const roofErrors=[];
  const difficulty=({Casual:{wind:.55,pickup:10,placement:6,damping:2.5,burn:.75,load:.65,reward:1,landing:4.5},Normal:{wind:1,pickup:6,placement:4,damping:1.35,burn:1,load:1,reward:1.25,landing:3.5},Advanced:{wind:1.45,pickup:3,placement:2,damping:.7,burn:1.15,load:1.2,reward:1.5,landing:2.8},Simulation:{wind:1.8,pickup:1.5,placement:1,damping:.35,burn:1.3,load:1.35,reward:2,landing:2.2}})[s.difficulty]||{wind:1,pickup:6,placement:4,damping:1.35,burn:1,load:1,reward:1.25,landing:3.5};
@@ -121,7 +122,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    natural+=valley*24+bump(x,z,-174,-596,38,42,16);
    if(z<-65)natural=T.MathUtils.lerp(5+valley*21,natural,T.MathUtils.smoothstep(Math.abs(x-creekX(z)),5,23));
   }
-  if(rescueMission){natural+=bump(x,z,-185,-295,95,110,32)+bump(x,z,-320,-380,85,100,43)+bump(x,z,15,-355,85,95,28);for(const p of rescuePatients){const h=18+Math.max(0,-p.z-200)*.075;natural=T.MathUtils.lerp(h,natural,T.MathUtils.smoothstep(Math.hypot(x-p.x,z-p.z),10,24));}natural=T.MathUtils.lerp(10,natural,T.MathUtils.smoothstep(Math.hypot(x-rescueHospital.x,z-rescueHospital.z),19,35));}
+  if(rescueMission){natural+=bump(x,z,-185,-295,95,110,32)+bump(x,z,-320,-380,85,100,43)+bump(x,z,15,-355,85,95,28);for(const p of rescueSites){const h=18+Math.max(0,-p.z-200)*.075;natural=T.MathUtils.lerp(h,natural,T.MathUtils.smoothstep(Math.hypot(x-p.x,z-p.z),10,24));}natural=T.MathUtils.lerp(10,natural,T.MathUtils.smoothstep(Math.hypot(x-rescueHospital.x,z-rescueHospital.z),19,35));}
   if(id===1)natural+=bump(x,z,155,-245,90,75,9)-bump(x,z,-80+22*Math.sin(z*.019),-155,24,195,19);
   if(id===4)natural+=bump(x,z,-220,-340,94,115,66)+bump(x,z,-85,-390,30,95,30)-bump(x,z,-105,-275,24,82,12);
   if(id===5)natural=T.MathUtils.lerp(natural,-4,1-T.MathUtils.smoothstep(Math.hypot((x-waterSource.x)/1.25,z-waterSource.z),36,58));
@@ -159,7 +160,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }
  const ridges=new T.BufferGeometry();ridges.setAttribute('position',new T.Float32BufferAttribute(ridgePositions,3));ridges.setAttribute('color',new T.Float32BufferAttribute(ridgeColors,3));ridges.computeVertexNormals();scene.add(new T.Mesh(ridges,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})));
  // Instance the forest canopy to keep the scene inexpensive on touch devices.
- const trees=[],blocks=[];for(let i=0;i<(region===3?1250:2500);i++){let x=(rand()-.5)*780,z=(rand()-.55)*770;if((rescueMission&&(rescuePatients.some(p=>Math.hypot(x-p.x,z-p.z)<22)||Math.hypot(x-rescueHospital.x,z-rescueHospital.z)<32))||(timber&&(Math.hypot(x-camp.x,z-camp.z)<28||Math.abs(z+180)<8&&x>-190&&x<40))||(id===0&&z<-65&&Math.abs(x-creekX(z))<11)||Math.hypot(x,z)<25||industrial&&Math.hypot(x-pumpDrop.x,z-pumpDrop.z)<22||Math.hypot(x-target.x,z-target.z)<(fireMission?34:roofMission||truckMission?24:id<4?17:10)||whiteout&&Math.hypot(x-aidStation.x,z-aidStation.z)<24||(multi||roofMission)&&reserved(x,z)||id<4&&Math.abs(x)<13&&z<25&&z>target.z-22||region===2&&(x>24||height(x,z)<0)||fireMission&&height(x,z)<1)continue;let h=3+rand()*8;if(region===3){if(!gridMission&&i%9===0){x=Math.round(x/24)*24;z=Math.round(z/24)*24;if(Math.abs(x)>20&&!(id===7&&Math.hypot(x-depot.x,z-depot.z)<25)&&!((multi||roofMission)&&reserved(x,z))&&!blocks.some(b=>b.x===x&&b.z===z))blocks.push({x,z,h:h*1.8})}}else trees.push({x,z,h})}
+ const trees=[],blocks=[];for(let i=0;i<(region===3?1250:2500);i++){let x=(rand()-.5)*780,z=(rand()-.55)*770;if((rescueMission&&(rescueSites.some(p=>Math.hypot(x-p.x,z-p.z)<22)||Math.hypot(x-rescueHospital.x,z-rescueHospital.z)<32))||(timber&&(Math.hypot(x-camp.x,z-camp.z)<28||Math.abs(z+180)<8&&x>-190&&x<40))||(id===0&&z<-65&&Math.abs(x-creekX(z))<11)||Math.hypot(x,z)<25||industrial&&Math.hypot(x-pumpDrop.x,z-pumpDrop.z)<22||Math.hypot(x-target.x,z-target.z)<(fireMission?34:roofMission||truckMission?24:id<4?17:10)||whiteout&&Math.hypot(x-aidStation.x,z-aidStation.z)<24||(multi||roofMission)&&reserved(x,z)||id<4&&Math.abs(x)<13&&z<25&&z>target.z-22||region===2&&(x>24||height(x,z)<0)||fireMission&&height(x,z)<1)continue;let h=3+rand()*8;if(region===3){if(!gridMission&&i%9===0){x=Math.round(x/24)*24;z=Math.round(z/24)*24;if(Math.abs(x)>20&&!(id===7&&Math.hypot(x-depot.x,z-depot.z)<25)&&!((multi||roofMission)&&reserved(x,z))&&!blocks.some(b=>b.x===x&&b.z===z))blocks.push({x,z,h:h*1.8})}}else trees.push({x,z,h})}
  if(whiteout){for(const deg of [5,90,140,190,240,285,330]){const a=deg*Math.PI/180,r=9.7+rand()*1.1,tx=target.x+Math.cos(a)*r,tz=target.z+Math.sin(a)*r;trees.push({x:tx,z:tz,h:7.5+rand()*3.5})}}
  const dummy=new T.Object3D();for(let j=0;j<2;j++){let inst=new T.InstancedMesh(pine,mat(j?0x3e6859:0x355c4d),trees.length);trees.forEach(({x,z,h},i)=>{dummy.position.set(x,height(x,z)+h*(j?.68:.43),z);dummy.scale.set(h*(j?.23:.32),h*(j?.65:.8),h*(j?.23:.32));dummy.rotation.set(0,0,0);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);inst.setColorAt(i,new T.Color().setHSL(.27+vr()*.08,.13+vr()*.13,.64+vr()*.32))});scene.add(inst)}
  if(trees.length){const trunks=new T.InstancedMesh(new T.CylinderGeometry(.19,.3,1,6),mat(0x6d5240),trees.length);const third=new T.InstancedMesh(pine,mat(id===4?0xa1b5b3:0x466c49),trees.length);trees.forEach(({x,z,h},i)=>{const g=height(x,z);dummy.rotation.set(0,vr()*6.28,0);dummy.position.set(x,g+h*.24,z);dummy.scale.set(h*.45,h*.48,h*.45);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.set(x,g+h*.83,z);dummy.scale.set(h*.14,h*.39,h*.14);dummy.updateMatrix();third.setMatrixAt(i,dummy.matrix)});detail.add(trunks,third)}
@@ -471,10 +472,14 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function updateMap(){
   const mx=mapX(x),mz=mapZ(z),obj=objective();pickupMX=mapX(obj.x);pickupMZ=mapZ(obj.z);
   mapPickup.setAttribute('transform','translate('+(pickupMX-120)+' '+(pickupMZ-105)+')');
-  mapPickup.querySelector('text').textContent=rescueMission?(rescue.phase==='medical'?'Field hospital':rescue.phase==='return'?'Base':rescue.phase==='search'?'Search area':rescuePatients[rescue.delivered].name):timber?(delivered===2?'Base':aboard?'Ranger hut':delivered?'Upstream cache':'Trail depot'):truckMission?currentAirliftPhase().marker:whiteout?(missionStage===0?'Ridge pass':missionStage===1?'Climber':missionStage===2?'Aid station':missionStage===3?'Optional rescue':'Base'):fireMission?(waterLoaded?'Fire':'Water'):boatMission?'Boat':nightSearch&&!located?'Search area':multi?'Site '+(stopIndex+1):'Pickup';
+  mapPickup.querySelector('text').textContent=rescueMission?(rescue.phase==='medical'?'Field hospital':rescue.phase==='return'?'Base':rescue.phase==='search'?(rescue.delivered===2?'Last known location':'Search area'):rescuePatient(rescue).name):timber?(delivered===2?'Base':aboard?'Ranger hut':delivered?'Upstream cache':'Trail depot'):truckMission?currentAirliftPhase().marker:whiteout?(missionStage===0?'Ridge pass':missionStage===1?'Climber':missionStage===2?'Aid station':missionStage===3?'Optional rescue':'Base'):fireMission?(waterLoaded?'Fire':'Water'):boatMission?'Boat':nightSearch&&!located?'Search area':multi?'Site '+(stopIndex+1):'Pickup';
   mapAircraft.setAttribute('transform','translate('+mx+' '+mz+') rotate('+(-craft.rotation.y*180/Math.PI)+')');
   mapPickup.style.opacity=(rescueMission||whiteout||truckMission||timber)?'1':aboard?'.25':'1';mapPickup.querySelector('circle').setAttribute('r',(rescueMission&&rescue.phase==='search'||nightSearch&&!located&&!aboard)?'13':'6');
-  const routePoint=(rescueMission||whiteout||truckMission||timber)?obj:aboard?{x:0,z:0}:obj;mapRoute.setAttribute('d','M'+mx+' '+mz+' L'+mapX(routePoint.x)+' '+mapZ(routePoint.z));
+  const missingSearch=rescueMission&&rescue.phase==='search'&&rescue.delivered===2;
+  const searchCircle=mapPickup.querySelector('circle');
+  if(missingSearch){searchCircle.setAttribute('r',lastKnown.radius*mapScale);searchCircle.setAttribute('fill','#ffb64f33');searchCircle.setAttribute('stroke','#ffce78');searchCircle.setAttribute('stroke-dasharray','3 2');}
+  else {searchCircle.setAttribute('fill','#ff8c39');searchCircle.removeAttribute('stroke');searchCircle.removeAttribute('stroke-dasharray');}
+  const routePoint=(rescueMission||whiteout||truckMission||timber)?obj:aboard?{x:0,z:0}:obj;mapRoute.setAttribute('d',missingSearch&&Math.hypot(x-lastKnown.x,z-lastKnown.z)<=lastKnown.radius?'':'M'+mx+' '+mz+' L'+mapX(routePoint.x)+' '+mapZ(routePoint.z));
  }
  function syncAirliftHandoff(radioOverride){
   const phase=currentAirliftPhase();if(!phase)return;
@@ -546,7 +551,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  function pickupCheck(){return slingPickup({grounded,deployed:emptyLength>.001&&emptyGoal!==0,anchor,hook,target:{x:payload.position.x,y:payload.position.y+harnessHeight,z:payload.position.z},rangeLimit:Math.min(3,pickupRadius),speed:Math.hypot(vx,vz),verticalSpeed:vy,capacity:air[2],mass:loadKg})}
  function action(k){
  if(brokenDrop)return;
- if(rescueMission&&k==='r'&&rescue.phase==='return')return;
+ if(rescueMission&&k==='r'){if(rescue.phase==='return')return;if(rescue.phase==='search'){msg('Locate the patient before deploying the winch.');return;}}
  if(truckMission&&k==='r'){
   if(paused||ended||aboard)return;
   if(grounded){msg('Take off before lowering the hook.');return}
@@ -731,7 +736,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(result.transferred){
    aboard=false;carried=0;hoist=0;cableDeploy=0;cableDown=false;rope.visible=winchHook.visible=false;payload.visible=false;winch.textContent='Winch';
    if(rescue.phase==='return'){beacon.position.set(0,baseY+.3,0);beacon.visible=true;msg('Dispatch: All three patients are safe. Return to base.');}
-   else{const p=rescuePatients[rescue.delivered];target.x=p.x;target.z=p.z;gy=height(p.x,p.z);payload.position.set(p.x,gy,p.z);payload.visible=true;located=false;beacon.visible=false;msg('Dispatch: Patient transferred. New emergency beacon received. Search for the '+p.name.toLowerCase()+'.');}
+   else{const p=rescuePatient(rescue);target.x=p.x;target.z=p.z;gy=height(p.x,p.z);payload.position.set(p.x,gy,p.z);payload.visible=true;located=false;beacon.visible=false;msg(rescue.delivered===2?'Dispatch: Patient transferred. Last passenger missing. We have only a last known location. Sweep the amber search area and follow the intermittent signal.':'Dispatch: Patient transferred. New emergency beacon received. Search for the '+p.name.toLowerCase()+'.');}
    updateMap();
   }else msg(rescue.phase==='medical'?'Dispatch: Land inside the field hospital helipad to transfer the patient.':rescue.phase==='return'?'Dispatch: Return to home base.':'Dispatch: Lift off and continue the search.');
  }else if(timber){
@@ -745,9 +750,9 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  if(!grounded)fuel-=dt*(.78+(((aboard&&!fireMission)||hoist||waterLoaded||carried)?.24:0)+(industrial?handlingLoad*.32:0))*fuelBurnScale;if(industrial&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg('Dispatch: fuel reserve low. Consider skipping the optional pump.')}if(whiteout&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg(missionStage===3?'Fuel reserve is low. Stand down and return to base, or continue at your own risk.':'Fuel reserve is low. Keep a direct route to the next safe landing.')}if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
  craft.position.set(x,y,z);
  if(rescueMission&&rescue.phase==='search'&&!grounded){
-  const p=rescuePatients[rescue.delivered],next=rescueScan(rescue,{range:Math.hypot(x-p.x,z-p.z),above:y-gy,speed:Math.hypot(vx,vz),dt});
-  if(next.phase==='pickup'){located=true;beacon.position.set(target.x,gy,target.z);beacon.visible=true;msg('Dispatch: '+p.name+' located. Hold a steady hover and lower the winch.');updateMap();}
-  rescue=next;
+  const p=rescuePatient(rescue),next=rescueScan(rescue,{range:Math.hypot(x-p.x,z-p.z),above:y-gy,speed:Math.hypot(vx,vz),dt});
+  const found=next.phase==='pickup';rescue=next;
+  if(found){located=true;beacon.position.set(target.x,gy,target.z);beacon.visible=true;msg('Dispatch: '+p.name+' located. Hold a steady hover and lower the winch.');updateMap();}
  }
  if(nightSearch&&!located&&!aboard&&Math.hypot(x-target.x,z-target.z)<35&&y-gy>3&&y-gy<32){craft.updateMatrixWorld(true);searchlight.getWorldPosition(lightWorld);searchlight.target.getWorldPosition(lightAim);lightAim.sub(lightWorld).normalize();survivorRay.set(target.x,gy+1,target.z).sub(lightWorld);if(survivorRay.length()<45&&survivorRay.normalize().dot(lightAim)>=Math.cos(searchlight.angle)){located=true;beacon.visible=true;msg('Survivor located. Hold a steady hover and use Winch.');}}
  const hc=Math.cos(craft.rotation.y),hs=Math.sin(craft.rotation.y);
@@ -855,8 +860,12 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   tip.textContent=aboard&&dist<10?(loweringCrate?'Lowering crate · hold steady over the circle':'Tap Lower crate over the yellow circle, or land to unload'):delivered===2&&dist<8?'Land at base to finish':!aboard&&delivered<2&&dist<pickupRadius?'Hover 10–52 ft above the crate and tap Cargo':dir+' '+place+' · '+Math.round(dist/.3048)+' ft';
  }
  if(rescueMission&&noticeUntil<=clock){
-  const ft=Math.round(dist/.3048),p=rescuePatients[rescue.delivered];
+  const ft=Math.round(dist/.3048),p=rescuePatient(rescue);
   tip.textContent=rescue.phase==='search'?'Search '+(rescue.delivered+1)+'/3 · '+dir+' '+ft+' ft · Fly 26–131 ft above the area, below 18 mph'+(rescue.scan>0?' · scanning '+Math.round(rescue.scan/2*100)+'%':''):rescue.phase==='pickup'?(hoist?'Hoisting '+p.name+' · hold steady':p.name+' · '+dir+' '+ft+' ft · hover 10–52 ft and use Winch'):rescue.phase==='medical'?'Medical evacuation · '+dir+' '+ft+' ft · land on hospital H':'All patients safe · '+dir+' '+ft+' ft · land at base';
+  if(rescue.phase==='search'&&rescue.delivered===2){
+   const inside=dist<=lastKnown.radius,range=Math.hypot(x-p.x,z-p.z);
+   tip.textContent=inside?'Sweep search area · '+rescueSignal(range)+' · Fly 26–131 ft above search terrain, below 18 mph'+(rescue.scan>0?' · confirming '+Math.round(rescue.scan/2*100)+'%':''):'Last known location · '+dir+' '+ft+' ft · Enter amber search zone';
+  }
   if(rescue.delivered===0&&clock<180)tip.textContent+=' · Critical bonus '+Math.ceil(180-clock)+'s';
  }
  if(personWinch){
