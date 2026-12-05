@@ -25,3 +25,15 @@ export function suspendedVelocity(previous,requested,dt,loadFraction=1){
  const vertical=(1.8-.4*weight)*step;
  return {vx:previous.vx+dx*scale,vz:previous.vz+dz*scale,vy:previous.vy+clamp(requested.vy-previous.vy,-vertical,vertical)};
 }
+
+// Gameplay acceleration cap for ordinary flight. Preserve existing sling-specific limits.
+export function flightMomentum(previous,requested,dt){
+ const speed=Math.hypot(previous.vx,previous.vz),dx=requested.vx-previous.vx,dz=requested.vz-previous.vz;
+ const braking=previous.vx*dx+previous.vz*dz<0;
+ const cruise=clamp((speed-2)/10,0,1);
+ const maxDelta=(braking?5.5-1.3*cruise:5.5-1.1*cruise)*Math.max(0,dt);
+ const delta=Math.hypot(dx,dz),scale=delta>maxDelta?maxDelta/delta:1;
+ return {vx:previous.vx+dx*scale,vz:previous.vz+dz*scale};
+}
+// The initial hover window is only for attachment, not boarding.
+export function advanceRescueHoist(remaining,dt){return Math.max(0,remaining-Math.max(0,dt));}

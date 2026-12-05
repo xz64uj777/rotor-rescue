@@ -1,12 +1,12 @@
 // Broken Ridge: independent rescue mission state and route, no cargo or Skycrane dependency.
 export const rescuePatients=Object.freeze([
  Object.freeze({x:-118,z:-225,dx:19,dz:16,name:'Critical pilot'}),
- Object.freeze({x:-226,z:-350,dx:-18,dz:17,name:'Injured passenger'}),
- Object.freeze({x:-56,z:-422,dx:15,dz:-18,name:'Missing passenger'})
+ Object.freeze({x:235,z:-245,dx:-18,dz:17,name:'Injured passenger'}),
+ Object.freeze({x:-275,z:-420,dx:15,dz:-18,name:'Missing passenger'})
 ]);
 export const rescueHospital=Object.freeze({x:145,z:-90});
-export const lastKnown=Object.freeze({x:-70,z:-380,radius:90});
-export const missingSites=Object.freeze([[-122,-425],[-14,-430],[-124,-337],[-12,-333]].map(([x,z])=>Object.freeze({x,z,name:'Missing passenger'})));
+export const lastKnown=Object.freeze({x:-275,z:-420,radius:85});
+export const missingSites=Object.freeze([[-325,-465],[-220,-468],[-326,-373],[-222,-374]].map(([x,z])=>Object.freeze({x,z,name:'Missing passenger'})));
 export function rescueState(random=Math.random){return {delivered:0,phase:'search',scan:0,criticalTime:null,missingSite:Math.max(0,Math.min(missingSites.length-1,Math.floor(random()*missingSites.length)))};}
 export function rescuePatient(q){return q.delivered===2?missingSites[q.missingSite]??missingSites[0]:rescuePatients[q.delivered];}
 export function rescueSignal(range){return range<=16?'Strong signal':range<=35?'Moderate signal':range<=65?'Weak signal':'No signal';}
