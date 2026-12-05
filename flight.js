@@ -1,3 +1,4 @@
+import {headquartersEffects,maintainedFault,headquartersPlots,headquartersScenery} from './headquarters.mjs?v=rotor57';
 import * as ridgeRescue from './broken-ridge.mjs?v=rotor55a';
 import * as nightRescue from './nightfall.mjs?v=rotor55';
 import {createFlightRecorder} from './flight-recorder.mjs?v=rotor53';
@@ -77,7 +78,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  let quality=qualityLevels[s.graphics]||qualityLevels.High;
  renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));if(renderer.shadowMap)renderer.shadowMap.type=engine.modern?T.PCFShadowMap:T.PCFSoftShadowMap;field.prepend(renderer.domElement);
  if(T.ACESFilmicToneMapping!==undefined){renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;}
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,industrial?4000:1800);let weather=s.weather==='Regional'?level[4]:s.weather;let forecast=weatherPlan(id,weather,s.difficulty);let plannedFault=faultPlan(s.difficulty);let activeFault=null,airborneSeconds=0;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.1,industrial?4000:1800);let weather=s.weather==='Regional'?level[4]:s.weather;let forecast=weatherPlan(id,weather,s.difficulty);const hq=headquartersEffects(s.headquarters),hqPlots=headquartersPlots(s.headquarters);let plannedFault=maintainedFault(faultPlan(s.difficulty),s.headquarters);let activeFault=null,airborneSeconds=0;
  const sky=weather==='Storm'?0x788798:weather==='Fog'?0xb8c8c3:region===2?0xb3d7e0:0xbbd8e4;
  scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,(weather==='Fog'?.014:weather==='Storm'?.009:.0022)*(1+(variation.visibilityPenalty||0)));
  const hemi=new T.HemisphereLight(0xfff8e5,0x869985,2.0);scene.add(hemi);const sun=new T.DirectionalLight(0xffedcd,2.5);sun.position.set(-35,72,30);scene.add(sun,sun.target);
@@ -141,7 +142,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   if(region===2){const coast=28+Math.sin(z*.012)*12;natural=T.MathUtils.lerp(natural*.48,-4,T.MathUtils.smoothstep(x,coast-9,coast+9))}
   if(timber)natural=T.MathUtils.lerp(9,natural,T.MathUtils.smoothstep(Math.hypot(x-camp.x,z-camp.z),20,35));
   const blend=T.MathUtils.smoothstep(Math.hypot(x,z),15,32);
-  return T.MathUtils.lerp(baseGrade,natural,blend);
+  let result=T.MathUtils.lerp(baseGrade,natural,blend);for(const p of hqPlots){const d=Math.hypot(x-p.x,z-p.z);if(d<17)result=T.MathUtils.lerp(baseGrade,result,T.MathUtils.smoothstep(d,10,17));}return result;
  }
  // Match the actual triangulated ground, rather than an analytic height that can float above or below a triangle.
  function height(x,z){
@@ -170,6 +171,8 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const ridges=new T.BufferGeometry();ridges.setAttribute('position',new T.Float32BufferAttribute(ridgePositions,3));ridges.setAttribute('color',new T.Float32BufferAttribute(ridgeColors,3));ridges.computeVertexNormals();scene.add(new T.Mesh(ridges,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})));
  // Instance the forest canopy to keep the scene inexpensive on touch devices.
  const trees=[],blocks=[];for(let i=0;i<(region===3?1250:2500);i++){let x=(rand()-.5)*780,z=(rand()-.55)*770;if((rescueMission&&(rescueSites.some(p=>Math.hypot(x-p.x,z-p.z)<22)||Math.hypot(x-rescueHospital.x,z-rescueHospital.z)<32))||(timber&&(Math.hypot(x-camp.x,z-camp.z)<28||Math.abs(z+180)<8&&x>-190&&x<40))||(id===0&&z<-65&&Math.abs(x-creekX(z))<11)||Math.hypot(x,z)<25||industrial&&Math.hypot(x-pumpDrop.x,z-pumpDrop.z)<22||Math.hypot(x-target.x,z-target.z)<(fireMission?34:roofMission||truckMission?24:id<4?17:10)||whiteout&&Math.hypot(x-aidStation.x,z-aidStation.z)<24||(multi||roofMission)&&reserved(x,z)||id<4&&Math.abs(x)<13&&z<25&&z>target.z-22||region===2&&(x>24||height(x,z)<0)||fireMission&&height(x,z)<1)continue;let h=3+rand()*8;if(region===3){if(!gridMission&&i%9===0){x=Math.round(x/24)*24;z=Math.round(z/24)*24;if(Math.abs(x)>20&&!(id===7&&Math.hypot(x-depot.x,z-depot.z)<25)&&!((multi||roofMission)&&reserved(x,z))&&!blocks.some(b=>b.x===x&&b.z===z))blocks.push({x,z,h:h*1.8})}}else trees.push({x,z,h})}
+ // Clear installed facility plots after world generation to keep the random sequence stable.
+ for(const items of [trees,blocks])for(let j=items.length-1;j>=0;j--)if(hqPlots.some(p=>Math.hypot(items[j].x-p.x,items[j].z-p.z)<15))items.splice(j,1);
  if(whiteout){for(const deg of [5,90,140,190,240,285,330]){const a=deg*Math.PI/180,r=9.7+rand()*1.1,tx=target.x+Math.cos(a)*r,tz=target.z+Math.sin(a)*r;trees.push({x:tx,z:tz,h:7.5+rand()*3.5})}}
  const dummy=new T.Object3D();for(let j=0;j<2;j++){let inst=new T.InstancedMesh(pine,mat(j?0x3e6859:0x355c4d),trees.length);trees.forEach(({x,z,h},i)=>{dummy.position.set(x,height(x,z)+h*(j?.68:.43),z);dummy.scale.set(h*(j?.23:.32),h*(j?.65:.8),h*(j?.23:.32));dummy.rotation.set(0,0,0);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);inst.setColorAt(i,new T.Color().setHSL(.27+vr()*.08,.13+vr()*.13,.64+vr()*.32))});scene.add(inst)}
  if(trees.length){const trunks=new T.InstancedMesh(new T.CylinderGeometry(.19,.3,1,6),mat(0x6d5240),trees.length);const third=new T.InstancedMesh(pine,mat(id===4?0xa1b5b3:0x466c49),trees.length);trees.forEach(({x,z,h},i)=>{const g=height(x,z);dummy.rotation.set(0,vr()*6.28,0);dummy.position.set(x,g+h*.24,z);dummy.scale.set(h*.45,h*.48,h*.45);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.set(x,g+h*.83,z);dummy.scale.set(h*.14,h*.39,h*.14);dummy.updateMatrix();third.setMatrixAt(i,dummy.matrix)});detail.add(trunks,third)}
@@ -264,6 +267,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  for(let j=0;j<5;j++)box(0xd9c99a,-13,baseGrade+.08,-7-j*2,.16,.04,1.1,detail);
  for(let z of [-2.5,0,2.5])box(0x345360,-9.46,baseGrade+3.7,z,.08,.82,1.1);
  box(0x5d6c65,-9.44,baseGrade+1.4,0,.09,2.25,1.25);
+ headquartersScenery(hqPlots,{height,box,ell,mesh,tube,blocks,T,scene});
  if(id===0){
   const sx=12,sz=-87,g=height(sx,sz);
   box(0xa46d45,sx,g+2,sz,7,4,6);
@@ -435,7 +439,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  function applyQuality(){quality=qualityLevels[s.graphics]||qualityLevels.High;renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));const useShadow=quality.shadow>0;if(renderer.shadowMap)renderer.shadowMap.enabled=useShadow;sun.castShadow=useShadow;if(useShadow&&sun.shadow.mapSize.x!==quality.shadow){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(quality.shadow,quality.shadow)}terrainMat.map=quality.detail?groundTex:null;terrainMat.needsUpdate=true;detail.visible=quality.detail>=1;ultraDetail.visible=quality.detail>=3;craftDetails.visible=quality.detail>=1;rotorDiscs.forEach(o=>o.visible=quality.detail>=1);clouds.visible=quality.detail>=1;scene.traverse(o=>{if(o.isMesh&&o.material)o.material.needsUpdate=true});applyWeather()}
  applyQuality();
  const hoistDuration=rescueMission?6:([3.5,4,4.5,4,6,1,6,7][id]||4), pickupRadius=(rescueMission?6:([7,7,6,5,4,11,5,6][id]||6))*rules.tolerance;
- const equipment=aircraftPerformance(s.owned?.includes(s.craft)?s.aircraftUpgrades:null,s.craft),fuelCapacity=(rescueMission||offshore||roofMission||whiteout||cableMission?air[1]*(cableMission?2.7:2.5):industrial?air[1]*3.5:air[1])+equipment.fuelLitres,fuelBurnScale=rescueMission?.8:timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:cableMission?.72:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ const equipment=aircraftPerformance(s.owned?.includes(s.craft)?s.aircraftUpgrades:null,s.craft),fuelCapacity=(rescueMission||offshore||roofMission||whiteout||cableMission?air[1]*(cableMission?2.7:2.5):industrial?air[1]*3.5:air[1])+equipment.fuelLitres+hq.fuelLitres,fuelBurnScale=rescueMission?.8:timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:cableMission?.72:1;let x=0,z=0,y=padTop+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
  const checkpointKey='rotor-rescue-flight-v1-'+id;let checkpointAt=-5,checkpointPhase='';
  function clearCheckpoint(){if(roofMission)try{localStorage.removeItem(checkpointKey)}catch{}}
  function saveCheckpoint(force=false){
