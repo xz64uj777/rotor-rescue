@@ -27,11 +27,22 @@ export function suspendedVelocity(previous,requested,dt,loadFraction=1){
 }
 
 // Gameplay acceleration cap for ordinary flight. Preserve existing sling-specific limits.
-export function flightMomentum(previous,requested,dt){
+export function flightMomentum(previous,requested,dt,command=null){
  const speed=Math.hypot(previous.vx,previous.vz),dx=requested.vx-previous.vx,dz=requested.vz-previous.vz;
  const braking=previous.vx*dx+previous.vz*dz<0;
  const cruise=clamp((speed-2)/10,0,1);
- const maxDelta=(braking?5.5-1.3*cruise:5.5-1.1*cruise)*Math.max(0,dt);
+ const legacyLimit=braking?5.5-1.3*cruise:5.5-1.1*cruise;
+ // Precision and rescue-hoist modes retain their previous response.
+ // Normal cyclic authority follows world-space travel, not the nose direction.
+ // Opposite commands gain braking smoothly, including after a 180-degree yaw.
+ let limit=legacyLimit;
+ if(command&&!command.precision){
+  const magnitude=Math.hypot(command.x,command.z);
+  const opposing=speed>.01&&magnitude>.01?clamp(-(previous.vx*command.x+previous.vz*command.z)/(speed*magnitude),0,1)*clamp(command.strength,0,1):0;
+  const stopWeight=speed>.01?clamp(-(previous.vx*dx+previous.vz*dz)/(speed*Math.max(.00001,Math.hypot(dx,dz))),0,1):0;
+  limit=legacyLimit+(8-legacyLimit)*stopWeight+7*opposing;
+ }
+ const maxDelta=limit*Math.max(0,dt);
  const delta=Math.hypot(dx,dz),scale=delta>maxDelta?maxDelta/delta:1;
  return {vx:previous.vx+dx*scale,vz:previous.vz+dz*scale};
 }

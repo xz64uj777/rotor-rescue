@@ -12,14 +12,14 @@ import {difficulties,flightReport} from './contracts.js';
 import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs?v=rotor51b';
 import {platform,shoreCargo,shipPose,shipDeck,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48c';
 import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
-import {yawCommand,precisionProfile,slingStress,suspendedVelocity,flightMomentum,advanceRescueHoist} from './flight-assist.js?v=rotor55a';
+import {yawCommand,precisionProfile,slingStress,suspendedVelocity,flightMomentum,advanceRescueHoist} from './flight-assist.js?v=rotor55b';
 import {adjustCable} from './sling-cable.js?v=rotor50';
 import {createDispatchRadio} from './dispatch-radio.js?v=rotor51e';
 import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
-function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving,precision=false){
+function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving,precision=false,softCruise=false){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
  const norm=Math.max(1,Math.hypot(dx,dz));
@@ -46,11 +46,11 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  const ch=Math.cos(heading),sh=Math.sin(heading);
  const worldX=sideTarget*ch-forwardTarget*sh,worldZ=-sideTarget*sh-forwardTarget*ch;
  // Ease out of fast cruise; deliberate reverse input and precision hover retain braking authority.
- const easing=!precision&&moving&&longitudinal>=-.02&&forward>forwardTarget;
+ const easing=softCruise&&!precision&&moving&&longitudinal>=-.02&&forward>forwardTarget;
  const brakingBlend=easing?1-Math.pow(1-blend,1-.68*smooth(forward,4,15)):blend;
  vx=nextVx+(worldX-nextVx)*brakingBlend;
  vz=nextVz+(worldZ-nextVz)*brakingBlend;
- return {vx,vz,heading,roll,pitch,turnRate:dt>0?turn/dt:0};
+ return {vx,vz,heading,roll,pitch,turnRate:dt>0?turn/dt:0,command:{x:lateral*ch-longitudinal*sh,z:-lateral*sh-longitudinal*ch,strength:Math.min(1,Math.hypot(lateral,longitudinal)),precision}};
 }
 export async function fly(id,level,air,s,events,forceClassic=false){
  const industrial=id===9,gridMission=id===11,roofMission=id===3||gridMission,offshore=id===10,nightRescueMission=id===13,rescueMission=id===12||nightRescueMission;
@@ -725,12 +725,12 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const previousVx=vx,previousVz=vz,previousVy=vy;const desiredYaw=s.yaw&&moving?yawCommand(controls.yaw,s.yawGain,precisionHover):0;yawFiltered+=(desiredYaw-yawFiltered)*(1-Math.exp(-dt*9));
  let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.rollGain)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.pitchGain)*(s.invertZ?-1:1);
  recorderInput={pitch:dz,roll:dx,thrust:controls.thrust+Number(keys.has('e'))-Number(keys.has('q'))};
- const hoistingRescue=rescueMission&&hoist>0;
- const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,yawFiltered,dt,hoistingRescue?Math.min(speed,2.4):speed,blend,moving,precisionHover);
+ const hoistingRescue=rescueMission&&hoist>0,suspendedCargo=moving&&aboard&&truckMission&&slingLifted;
+ const motion=coordinatedFlight(vx,vz,craft.rotation.y,craft.rotation.z,craft.rotation.x,dx,dz,yawFiltered,dt,hoistingRescue?Math.min(speed,2.4):speed,blend,moving,precisionHover,suspendedCargo||hoistingRescue);
  vx=motion.vx;vz=motion.vz;craft.rotation.y=motion.heading;craft.rotation.z=motion.roll;craft.rotation.x=motion.pitch;
  let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*handlingLoad);if(climb>0)climb*=fault.power;climb=T.MathUtils.clamp(climb,-Math.min(assist.climb,hoistingRescue?1.3:Infinity),Math.min(assist.climb,hoistingRescue?1.3:Infinity));vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
- if(moving&&aboard&&truckMission&&slingLifted){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,loadFraction);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
- else if(moving){const limited=flightMomentum({vx:previousVx,vz:previousVz},{vx,vz},dt);vx=limited.vx;vz=limited.vz;}
+ if(suspendedCargo){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,loadFraction);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
+ else if(moving){const limited=flightMomentum({vx:previousVx,vz:previousVz},{vx,vz},dt,hoistingRescue?null:motion.command);vx=limited.vx;vz=limited.vz;}
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65})[weather]??.12;
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
  const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind),windAngle=id*.93+.7;
