@@ -56,7 +56,9 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const practice=events.practice===true;
  const industrial=id===9,gridMission=id===11,roofMission=id===3||gridMission,offshore=id===10,nightRescueMission=id===13,rescueMission=id===12||nightRescueMission;
  const {rescueHospital,rescueState,rescueDestination,rescueScan,rescueHoisted,rescueLanding,rescueBonus,rescuePatient}=nightRescueMission?nightRescue:ridgeRescue;
- let rescue=rescueMission?rescueState():null;
+ const allowHandoff=rescueMission&&['Casual','Normal'].includes(s.difficulty);
+ let handoff=allowHandoff?events.handoff:null;
+ let rescue=handoff?{...handoff.rescue}:rescueMission?rescueState():null;
  const rescueSites=rescueMission?Array.from({length:3},(_,delivered)=>rescuePatient({...rescue,delivered})):[];
  const searchArea=()=>nightRescueMission?nightRescue.searchAreas[rescue.delivered]:ridgeRescue.lastKnown;
  const broadSearch=()=>rescueMission&&rescue.phase==='search'&&(nightRescueMission||rescue.delivered===2);
@@ -546,7 +548,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    report={...report,seconds:Math.round(clock),fuelPercent:Math.round(100*fuel/fuelCapacity),payout,bonus:0};
    bonus=0;
   }
-  if(!ok)report={diagnostic:incident()};
+  if(!ok)report={diagnostic:incident(),handoff};
   clearCheckpoint();stop();events.finish(ok,reason,bonus,report)
  }
  function pause(options=false){if(paused||ended)return;saveCheckpoint(true);paused=true;keys.clear();stopCable();yawFiltered=0;radio.silence();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(s.tiltCalibrationRequested){delete s.tiltCalibrationRequested;controls.calibrate()}const nextWeather=s.weather==='Regional'?level[4]:s.weather;if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},stop)}
@@ -781,6 +783,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    if(rescue.phase==='return'){beacon.position.set(0,baseY+.3,0);beacon.visible=true;msg('Dispatch: All three patients are safe. Return to base.');}
    else{const p=rescuePatient(rescue);target.x=p.x;target.z=p.z;gy=height(p.x,p.z);payload.position.set(p.x,gy,p.z);payload.visible=!nightRescueMission;located=false;beacon.visible=false;msg(nightRescueMission?'Dispatch: Patient transferred. Next last known area received. Watch for '+(p.cue==='flare'?'red emergency flares.':'repeating white flashlight flashes.'):rescue.delivered===2?'Dispatch: Patient transferred. Last passenger missing. We have only a last known location. Sweep the amber search area and follow the intermittent signal.':'Dispatch: Patient transferred. New emergency beacon received. Search for the '+p.name.toLowerCase()+'.');}
    if(rescue.phase!=='return'&&fuel<fuelCapacity*.65){fuel=fuelCapacity*.65;notice+=' · Hospital refuel to 65%';noticeUntil=clock+6;}
+   if(allowHandoff)handoff={rescue:{...rescue},clock,fuel,airborneSeconds,activeFault,plannedFault,heading:craft.rotation.y};
    updateMap();
   }else msg(rescue.phase==='medical'?'Dispatch: Land inside the field hospital helipad to transfer the patient.':rescue.phase==='return'?'Dispatch: Return to home base.':'Dispatch: Lift off and continue the search.');
  }else if(timber){
@@ -969,6 +972,20 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const restored=!practice&&restoreCheckpoint();if(roofMission&&!practice)window.addEventListener('pagehide',pageHideCheckpoint);
  if(truckMission)syncAirliftHandoff();
  if(rescueMission)msg(nightRescueMission?'Dispatch: Three hikers overdue in Black Pine Forest. Last known area received. Look for red emergency flares and confirm with your searchlight.':'Dispatch: Aircraft down in Broken Ridge. Three survivors reported. Locate the critical pilot first.');
+ if(handoff){
+  x=rescueHospital.x;z=rescueHospital.z;y=height(x,z)+1.36;
+  clock=handoff.clock;fuel=handoff.fuel;airborneSeconds=handoff.airborneSeconds;
+  activeFault=handoff.activeFault;plannedFault=handoff.plannedFault;
+  craft.rotation.y=handoff.heading;craft.position.set(x,y,z);
+  if(rescue.phase==='return'){
+   payload.visible=false;beacon.position.set(0,baseY+.3,0);beacon.visible=true;
+  }else{
+   const patient=rescuePatient(rescue);target.x=patient.x;target.z=patient.z;
+   gy=height(target.x,target.z);payload.position.set(target.x,gy,target.z);
+   payload.visible=!nightRescueMission;
+  }
+  updateMap();msg('Hospital handoff restored · '+rescue.delivered+'/3 patients safe');
+ }
  last=performance.now();if(restored){msg('Flight checkpoint restored. Resume when ready.');pause();}
  frame(last)
 }
