@@ -731,6 +731,16 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  let climb=(controls.thrust+Number(keys.has('e'))-Number(keys.has('q')))*7*s.thrustGain*(1-.25*handlingLoad);if(climb>0)climb*=fault.power;climb=T.MathUtils.clamp(climb,-Math.min(assist.climb,hoistingRescue?1.3:Infinity),Math.min(assist.climb,hoistingRescue?1.3:Infinity));vy+=((landing?-2.3:moving?climb:0)-vy)*blend;
  if(suspendedCargo){const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,loadFraction);vx=limited.vx;vz=limited.vz;vy=limited.vy;}
  else if(moving){const limited=flightMomentum({vx:previousVx,vz:previousVz},{vx,vz},dt,hoistingRescue?null:motion.command);vx=limited.vx;vz=limited.vz;}
+ // Normal yaw turns shed uncommanded body-side drift gradually, without changing
+ // forward velocity, reverse-cyclic braking, precision hover or suspended loads.
+ if(moving&&!precisionHover&&!suspendedCargo&&!hoistingRescue){
+  const yawWeight=T.MathUtils.smoothstep(Math.abs(yawFiltered),.025,.25);
+  const freeSide=1-T.MathUtils.smoothstep(Math.abs(dx),.04,.25);
+  const c=Math.cos(motion.heading),sine=Math.sin(motion.heading);
+  const side=vx*c-vz*sine;
+  const correction=Math.sign(side)*Math.min(Math.abs(side)*(1-Math.exp(-dt*response*.30)),1.5*dt)*yawWeight*freeSide;
+  vx-=correction*c;vz+=correction*sine;
+ }
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65})[weather]??.12;
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
  const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind),windAngle=id*.93+.7;
