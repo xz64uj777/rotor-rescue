@@ -93,3 +93,5 @@
 .sink-gauge{pointer-events:none;white-space:nowrap;font-size:11px;background:#14292b}
 .axis-thrust .sink-gauge{position:absolute;bottom:100%;right:0;padding:2px 4px;border-radius:3px}
 .sink-gauge:empty{display:none}
+.action-cue,.boundary-cue{display:block;max-width:18ch;padding:3px 6px;background:#14292bea;color:#ffe5a0;font-size:11px;line-height:1.25;pointer-events:none}
+.action-cue:empty,.boundary-cue:empty{display:none}

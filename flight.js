@@ -1,6 +1,6 @@
 import * as ridgeRescue from './broken-ridge.mjs?v=rotor55a';
 import * as nightRescue from './nightfall.mjs?v=rotor55';
-import {createFlightRecorder} from './flight-recorder.mjs?v=rotor53';
+import {createFlightRecorder} from './flight-recorder.mjs?v=rotor56';
 import {relativeOffset,forecastCargo,clearanceAbove} from './cargo-guidance.mjs?v=rotor52';
 import {slingPickup} from './sling-pickup.mjs?v=rotor51b';
 import * as roofContract from './rooftop-mission.mjs?v=rotor42';
@@ -12,7 +12,7 @@ import {difficulties,flightReport} from './contracts.js';
 import {airliftPayout,airliftPhase,airliftDestination,airliftGuidance} from './airlift-missions.mjs?v=rotor51b';
 import {platform,shoreCargo,shipPose,shipDeck,insideDeck,offshoreSurface,platformRelease,shipLanding,stepSling} from './rotor48-physics.mjs?v=rotor48c';
 import {slingRating,overloadStep} from './sling-overload.mjs?v=rotor48a';
-import {yawCommand,precisionProfile,slingStress,suspendedVelocity,flightMomentum,advanceRescueHoist} from './flight-assist.js?v=rotor55b';
+import {yawCommand,precisionProfile,slingStress,suspendedVelocity,flightMomentum,advanceRescueHoist} from './flight-assist.js?v=rotor56';
 import {adjustCable} from './sling-cable.js?v=rotor50';
 import {createDispatchRadio} from './dispatch-radio.js?v=rotor51e';
 import { createRotorAudio } from './rotor-audio.js?v=rotor28';
@@ -255,6 +255,14 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   dummy.rotation.set(0,0,0);
  }
  const baseY=baseGrade+.25,padTop=baseY+.25;mesh(new T.CylinderGeometry(7.5,8,.5,32),0x536360,0,baseY,0);
+ const sockPivot=new T.Group();sockPivot.position.set(10,height(10,0)+4,0);scene.add(sockPivot);
+ box(0x596669,10,height(10,0)+2,0,.12,4,.12);
+ for(let stripe=0;stripe<4;stripe++){
+  const sock=mesh(new T.CylinderGeometry(.46-stripe*.07,.39-stripe*.07,.65,10),stripe%2?0xfff3dd:0xec682e,(stripe+.5)*.65,0,0,sockPivot);
+  sock.rotation.z=Math.PI/2;
+ }
+ const boundaryCue=document.createElement('small');boundaryCue.className='boundary-cue';field.querySelector('.hud>div').append(boundaryCue);
+
  let ring=mesh(new T.RingGeometry(6.2,6.55,48),0xf2e6a7,0,baseY+.27,0);ring.rotation.x=-Math.PI/2;
  for(let x of [-1.4,1.4])box(0xfff3d3,x,baseY+.29,0,.65,.05,4.4);box(0xfff3d3,0,baseY+.31,0,2.9,.05,.65);
  box(0xbaad90,-13,3+height(-13,0),0,7,5,9);box(0x5d6c65,-13,5.8+height(-13,0),0,8,.5,10);
@@ -458,6 +466,32 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const hookShortcut=document.createElement('button');hookShortcut.type='button';hookShortcut.textContent='Hook view';hookShortcut.hidden=true;hookShortcut.setAttribute('aria-pressed','false');
  const manualWinch=document.createElement('button');manualWinch.type='button';if(truckMission)manualWinch.dataset.key='r';manualWinch.textContent='Lower hook';manualWinch.setAttribute('aria-label','Deploy or stow empty sling hook');manualWinch.hidden=!truckMission;
  const emergency=document.createElement('button');emergency.type='button';emergency.textContent='Emergency release';emergency.hidden=true;emergency.style.background='#8f3529';emergency.onclick=()=>{if(paused||ended||!aboard||brokenDrop)return;if(emergencyUntil<=clock){emergencyUntil=clock+3;emergency.textContent='Confirm DROP';msg('Tap Confirm DROP to jettison cargo.');return}beginCargoDrop('Emergency release',vx+swingVx,vz+swingVz,vy-cableRate,true);};winchStack.append(hookShortcut,manualWinch,emergency,winch);field.append(winchStack);
+ const actionCue=document.createElement('small');actionCue.className='action-cue';winchStack.prepend(actionCue);
+ function nextHookAction(){
+  if(recoveringAircraft||brokenDrop)return '';
+  if(timber&&aboard){
+   if(loweringCrate)return 'Hold over the circle';
+   if(Math.hypot(x-camp.x,z-camp.z)>9)return 'Fly to the ranger hut';
+   return y-height(x,z)>25?'Descend below 82 ft':'Lower crate or land here';
+  }
+  if(rescueMission&&aboard)return 'Land on hospital H';
+  if(!truckMission||currentAirliftPhase().returning)return '';
+  if(!aboard){
+   if(!emptyLength)return grounded?'Take off to deploy hook':'Lower hook at cargo';
+   const p=pickupCheck();
+   if(p.ready)return 'Tap Attach now';
+   if(p.reason==='Move hook closer to cargo')return 'Move hook '+Math.ceil(p.horizontal/.3048)+' ft toward cargo';
+   if(Math.abs(p.vertical)>2.5&&['Lower hook toward cargo','Reel hook toward cargo'].includes(p.reason))return (p.vertical>0?'Lower':'Reel in')+' hook '+Math.round(Math.abs(p.vertical)/.3048)+' ft';
+   return p.reason;
+  }
+  if(!slingLifted)return 'Climb to lift load';
+  const drop=id===7?depot:objective();
+  const offset=Math.hypot(payload.position.x-drop.x,payload.position.z-drop.z);
+  const radius=id===7?6*rules.tolerance:roofMission?roofState.job.radius:offshore?4:difficulty.placement;
+  if(id===7?loadSupported&&offset<=radius:releaseReady)return 'Load supported · Tap release';
+  if(offset>radius)return id===7?'Base or optional depot':'Align load with '+(roofMission?roofState.marker:'platform');
+  return loadClearance>.2?'Lower load '+Math.ceil(loadClearance/.3048)+' ft':'Hold load steady';
+ }
  const cameraButton=field.querySelector('#cameraView');field.append(cameraButton);
  const cablePanel=document.createElement('div');cablePanel.className='sling-panel';cablePanel.hidden=true;let cableDisplay=null,stressBar=null,stressText=null,clearanceText=null,stressSmooth=0,lastStressWarning=-100;let precisionHover=false,yawFiltered=0;
  function stopCable(){cableCommand=0;cablePointer=null;cableKey=null;}
@@ -546,7 +580,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const recorder=createFlightRecorder();
  let recorderInput={pitch:0,roll:0,thrust:0},recorderTension=null,recorderSwing=null;
  function recorderSample(){return {t:clock,speed:Math.hypot(vx,vz)*2.2369362920544,alt:Math.max(0,(y-supportSurface(x,z)-1.36)/.3048),vertical:vy*60/.3048,fuel:Math.max(0,100*fuel/fuelCapacity),tension:recorderTension,swing:recorderSwing,cable:truckMission&&aboard?slingLength/.3048:truckMission&&emptyLength>.001?emptyLength/.3048:null,...recorderInput,hover:precisionHover,fault:activeFault};}
- function incident(){return {samples:recorder.capture(recorderSample())};}
+ function incident(){return {build:'Rotor 56',difficulty:s.difficulty,aircraft:air[0],cargo:aboard&&truckMission?loadKg+' kg suspended':aboard?'Aboard':'None',samples:recorder.capture(recorderSample())};}
  function finish(ok,reason,bonus=0){
   let report=ok&&!industrial?flightReport(clock,fuel/fuelCapacity,landingSpeed,sinkRate):null;
   if(ok&&roofMission){const r=rooftopSettlement(roofState,{landedAtBase:true,errors:roofErrors});report={...report,payout:{base:r.base,optional:0,skill:r.skill,difficulty:0,total:r.total},bonus:0};bonus=0;}
@@ -566,7 +600,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   rope.visible=winchHook.visible=payload.visible=false;
   loweringCrate=false;crateLine=3;winch.textContent='Winch';
    delivered++;carried=0;aboard=false;
-   if(delivered===1){nextStop();msg('Dispatch: Medics have the supplies. Collect shelter kits at the upstream cache.')}
+   if(delivered===1){nextStop();msg('Dispatch: Medics have the supplies. Return home, or deliver shelter kits for 150 extra credits.')}
    else{beacon.position.set(0,baseY+.3,0);msg('Dispatch: Crew supplied. Return to base.')}
    noticeUntil=clock+7;
 
@@ -769,6 +803,10 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  const missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170)):0;
  const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind),windAngle=id*.93+.7;
  const ridgeGust=whiteout?Math.max(0,1-Math.hypot(x-ridgePass.x,z-ridgePass.z)/105)*.42:0;const gust=(wind+missionWind+ridgeGust)*(.8+.35*Math.sin(clock*.8+id)+.22*Math.sin(clock*2.1));
+ sockPivot.rotation.order='YXZ';sockPivot.rotation.y=-windAngle;
+ sockPivot.rotation.z=-.65/(1+gust)+.06*Math.sin(clock*5);
+ const edgeTime=Math.min(vx>0?(world.maxX-x)/vx:vx<0?(world.minX-x)/vx:Infinity,vz>0?(world.maxZ-z)/vz:vz<0?(world.minZ-z)/vz:Infinity);
+ boundaryCue.textContent=moving&&edgeTime<6?'Map boundary ahead · Turn back':'';
  if(moving&&!suspendedCargo){vx+=Math.cos(windAngle)*gust*dt*3*assist.wind;vz+=Math.sin(windAngle)*gust*dt*3*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
  if(suspendedCargo){
   const drift=Math.min(4,gust)*motion.brakingBlend*assist.wind;
@@ -807,9 +845,9 @@ export async function fly(id,level,air,s,events,forceClassic=false){
  }else if(timber){
   if(aboard&&Math.hypot(x-camp.x,z-camp.z)<=9){
    unloadTimber();
-  }else if(delivered===2&&Math.hypot(x,z)<=7.5){finish(true,'Medical supplies and shelter kits delivered. The Timberline crew is safe for the night.');return}
+  }else if(delivered>=1&&!aboard&&Math.hypot(x,z)<=7.5){finish(true,delivered===2?'Medical supplies and shelter kits delivered.':'Medical supplies delivered. Crew back at base.',delivered===2?150:0);return}
   else msg(aboard?'Touch down in the yellow circle beside the ranger hut.':'Lift off and follow the marker.');
- }else if(offshore){if(aboard){finish(false,'Do not land with suspended equipment.');return}msg('Dispatch: complete the offshore delivery and land on the supply ship.');}else if(roofMission){if(aboard){finish(false,'Land only after releasing the HVAC load.');return}if(roofState.phase==='return'&&Math.hypot(x,z)<=7.5){finish(true,gridMission?'All three transmission tower modules installed. Aircraft safely returned.':'All three HVAC units installed. Aircraft safely returned.');return}msg('Dispatch: lift off and continue the rooftop contract.');}else if(industrial){if(aboard){finish(false,'Aircraft landed with a suspended load. Release cargo safely before landing.');return}if(Math.hypot(x,z)<=7.5&&(industrialStage===2||industrialStage===4)){finish(true,'Generator delivered and aircraft safely returned. '+(optionalDone?'Optional pump recovered.':'Optional pump recovery skipped.'));return}msg('Dispatch: lift off to continue the airlift.');}else if(whiteout&&missionStage===2&&Math.hypot(x-aidStation.x,z-aidStation.z)<12){missionStage=3;aboard=false;target.x=optionalRescue.x;target.z=optionalRescue.z;gy=height(target.x,target.z);payload.position.set(target.x,gy,target.z);payload.visible=true;beacon.position.set(target.x,gy,target.z);beacon.visible=true;msg('Patient transferred. Optional ranger rescue is available; return to base to stand down.')}else if(Math.hypot(x,z)<=7.5){if(depotDelivered){finish(true,'Utility vehicle delivered to the repair depot. Aircraft safely back at base.');return}if(whiteout&&missionStage===2&&aboard){msg('The climber needs transfer at the mountain aid station first.');return}if(whiteout&&missionStage===3&&!aboard){finish(true,'Primary rescue complete. You delivered the climber safely and chose to stand down before the storm.');return}if(aboard){if(whiteout&&missionStage===4){finish(true,'Full rescue complete. Both stranded people are safe, and you returned to base.',300);return}if(multi&&!collectTogether&&stopIndex+1<stops.length){delivered++;carried=0;nextStop();msg('Delivery '+delivered+'/'+stops.length+' complete. Lift off for the next site.')}else{finish(true,multi?'All '+stops.length+' objectives complete. Safe return to base.':'Safe delivery at base. Dispatch has cleared your aircraft for its next flight.');return}}else msg(carried?'Survivor aboard. The remaining pickup is still waiting.':'Back at base. The pickup is still waiting.')}else msg(whiteout&&missionStage===2?'Land inside the marked mountain aid station to transfer the patient.':'Landed away from base. Lift off to continue.')}
+ }else if(offshore){if(aboard){finish(false,'Do not land with suspended equipment.');return}msg('Dispatch: complete the offshore delivery and land on the supply ship.');}else if(roofMission){if(aboard){finish(false,'Land only after releasing the HVAC load.');return}if(roofState.phase==='return'&&Math.hypot(x,z)<=7.5){finish(true,gridMission?'All three transmission tower modules installed. Aircraft safely returned.':'All three HVAC units installed. Aircraft safely returned.');return}msg('Dispatch: lift off and continue the rooftop contract.');}else if(industrial){if(aboard){finish(false,'Aircraft landed with a suspended load. Release cargo safely before landing.');return}if(Math.hypot(x,z)<=7.5&&(industrialStage===2||industrialStage===4)){finish(true,'Generator delivered and aircraft safely returned. '+(optionalDone?'Optional pump recovered.':'Optional pump recovery skipped.'));return}msg('Dispatch: lift off to continue the airlift.');}else if(whiteout&&missionStage===2&&Math.hypot(x-aidStation.x,z-aidStation.z)<12){missionStage=3;aboard=false;target.x=optionalRescue.x;target.z=optionalRescue.z;gy=height(target.x,target.z);payload.position.set(target.x,gy,target.z);payload.visible=true;beacon.position.set(target.x,gy,target.z);beacon.visible=true;msg('Patient transferred. Optional ranger rescue is available; return to base to stand down.')}else if(Math.hypot(x,z)<=7.5){if(id===0&&carried>0){finish(true,carried===1?'First hiker delivered safely.':'Both hikers delivered safely.',carried>1?150:0);return}if(depotDelivered){finish(true,'Utility vehicle delivered to the repair depot. Aircraft safely back at base.');return}if(whiteout&&missionStage===2&&aboard){msg('The climber needs transfer at the mountain aid station first.');return}if(whiteout&&missionStage===3&&!aboard){finish(true,'Primary rescue complete. You delivered the climber safely and chose to stand down before the storm.');return}if(aboard){if(whiteout&&missionStage===4){finish(true,'Full rescue complete. Both stranded people are safe, and you returned to base.',300);return}if(multi&&!collectTogether&&stopIndex+1<stops.length){delivered++;carried=0;nextStop();msg('Delivery '+delivered+'/'+stops.length+' complete. Lift off for the next site.')}else{finish(true,multi?'All '+stops.length+' objectives complete. Safe return to base.':'Safe delivery at base. Dispatch has cleared your aircraft for its next flight.');return}}else msg(carried?'Survivor aboard. The remaining pickup is still waiting.':'Back at base. The pickup is still waiting.')}else msg(whiteout&&missionStage===2?'Land inside the marked mountain aid station to transfer the patient.':'Landed away from base. Lift off to continue.')}
  if(moving&&trees.some(t=>Math.abs(x-t.x)<t.h*.15&&Math.abs(z-t.z)<t.h*.15&&y<height(t.x,t.z)+t.h*.94)){finish(false,'Tree strike. Climb above the canopy or follow the open corridor to the beacon.');return}
  if(moving&&blocks.some(b=>Math.abs(x-b.x)<4.1&&Math.abs(z-b.z)<3.7&&y<b.h+1)){finish(false,'Building impact. Climb above the rooftops before crossing the city.');return}
  if(!grounded)fuel-=dt*(.78+(((aboard&&!fireMission)||hoist||waterLoaded||carried)?.24:0)+(industrial?handlingLoad*.32:0))*fuelBurnScale;if(industrial&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg('Dispatch: fuel reserve low. Consider skipping the optional pump.')}if(whiteout&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg(missionStage===3?'Fuel reserve is low. Stand down and return to base, or continue at your own risk.':'Fuel reserve is low. Keep a direct route to the next safe landing.')}if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
@@ -845,7 +883,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
   if(rescueMission){const px=anchor.x+rescueHoistOffset.x*(1-t),pz=anchor.z+rescueHoistOffset.z*(1-t);payload.position.set(px,Math.max(height(px,pz),anchor.y+T.MathUtils.lerp(rescueHoistOffset.y,-harnessHeight-.15,t)),pz);}
   else payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,Math.max(pickupStart.y,anchor.y-harnessHeight-(timber?3:.15)),t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
-  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent=timber?'Lower crate':'Winch';if(multi)carried++;payload.visible=rope.visible=false;if(rescueMission){rescue=rescueHoisted(rescue);aboard=true;beacon.position.set(rescueHospital.x,height(rescueHospital.x,rescueHospital.z)+.1,rescueHospital.z);beacon.visible=true;msg('Dispatch: Survivor aboard. Full flight control restored. Proceed to the field hospital for medical transfer.');updateMap();}else if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Follow the blue creek uphill. Their partner is on the ledge above the bend.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;if(timber){beacon.position.set(camp.x,height(camp.x,camp.z),camp.z);msg('Dispatch: Crate secured. Cross the washed-out road bridge and lower the crate into the yellow circle at the ranger hut.');noticeUntil=clock+7}else{beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}}
+  if(!hoist){winchHook.visible=false;cableDown=false;winch.textContent=timber?'Lower crate':'Winch';if(multi)carried++;payload.visible=rope.visible=false;if(rescueMission){rescue=rescueHoisted(rescue);aboard=true;beacon.position.set(rescueHospital.x,height(rescueHospital.x,rescueHospital.z)+.1,rescueHospital.z);beacon.visible=true;msg('Dispatch: Survivor aboard. Full flight control restored. Proceed to the field hospital for medical transfer.');updateMap();}else if(whiteout){aboard=true;if(missionStage===1){missionStage=2;beacon.position.set(aidStation.x,height(aidStation.x,aidStation.z)+.3,aidStation.z);msg('Climber aboard. Deliver them to the marked mountain aid station.')}else{missionStage=4;beacon.position.set(0,baseY+.3,0);msg('Ranger aboard. Return to base through the storm.')}}else if(collectTogether&&stopIndex+1<stops.length){nextStop();msg(id===0?'Dispatch: First hiker aboard. Return home, or follow the creek to the second hiker for 150 extra credits.':'Survivor '+carried+'/'+stops.length+' aboard. Proceed to the next site.');if(id===0)noticeUntil=clock+8}else{aboard=true;beacon.visible=true;if(timber){beacon.position.set(camp.x,height(camp.x,camp.z),camp.z);msg('Dispatch: Crate secured. Cross the washed-out road bridge and lower the crate into the yellow circle at the ranger hut.');noticeUntil=clock+7}else{beacon.position.set(0,baseY+.3,0);msg('Pickup secured. Return to base.')}}}
  }if(timber&&aboard){
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
   crateLine=T.MathUtils.clamp(crateLine+(loweringCrate?3:-4)*dt,3,26);
@@ -974,6 +1012,7 @@ export async function fly(id,level,air,s,events,forceClassic=false){
    }
   }
  }
+ actionCue.textContent=nextHookAction();
  if(recoveringAircraft){tip.textContent='Cargo jettisoned · Land on clear ground to recover aircraft';}
  field.querySelector('#stage').textContent=recoveringAircraft?' · RECOVERY':rescueMission?' · '+rescue.delivered+'/3 SAFE · '+({search:'SEARCH',pickup:'WINCH',medical:'MEDEVAC',return:'RETURN'})[rescue.phase]:offshore?' · '+['PICKUP','PLATFORM DELIVERY','SHIP LANDING'][offshoreStage]:roofMission?' · '+(roofState.phase==='return'?'RETURN':(roofState.index+1)+'/3 '+(aboard?'INSTALL':'PICKUP')):timber?' · '+(delivered===2?'RETURN':aboard?'CAMP DELIVERY':delivered?'SHELTER KITS':'MEDICAL SUPPLIES'):industrial?' · '+['PICKUP','GENERATOR DELIVERY','OPTIONAL PUMP','PUMP DELIVERY','RETURN'][industrialStage]:id===7?' · '+(depotDelivered?'RETURN':aboard?'SLING TRANSIT':'VEHICLE RECOVERY'):whiteout?' · '+['RIDGE CROSSING','CLIMBER SEARCH','MEDICAL TRANSFER','OPTIONAL RESCUE','RETURN TO BASE'][missionStage]:multi?' · SITE '+(stopIndex+1)+'/'+stops.length:fireMission?' · WATER DROPS '+drops+'/'+requiredDrops:aboard?' · RETURN':hoist?' · HOISTING':' · OUTBOUND';
  if(roofMission){
