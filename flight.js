@@ -34,7 +34,7 @@ import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
-import {buildRaven} from './raven-airframe.mjs?v=rotor56a';
+import {buildRaven} from './raven-airframe.mjs?v=rotor75';
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving,precision=false,softCruise=false){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
@@ -457,7 +457,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const searchlight=new T.SpotLight(0xfff0cc,0,90,.55,.55,1.3);searchlight.position.set(0,-.8,-.7);searchlight.target.position.set(0,-30,-5);craft.add(searchlight,searchlight.target);const lampHousing=ell(0x303a3e,0,-.92,-.9,.22,.22,.25,craft);const lampLens=ell(0xfff1bb,0,-1.08,-.93,.15,.07,.17,craft);lampLens.material=new T.MeshBasicMaterial({color:0xfff1bb});
  let ravenTailRotor=null;
  if(s.craft===0){ravenTailRotor=buildFalcon(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
- else if((s.craft===5||s.craft===6)){ravenTailRotor=buildRaven(T,craft,craftDetails,{mesh,box,ell,tube,rotor});if(s.craft===6){craft.scale.set(1.05,1,1.08);}}
+ else if((s.craft===5||s.craft===6)){ravenTailRotor=buildRaven(T,craft,craftDetails,{mesh,box,ell,tube,rotor},s.craft===6?'h145':'raven');if(s.craft===6){craft.scale.set(1.05,1,1.08);}}
  else if(s.craft===3){buildChinook(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
  else if(s.craft===4){ravenTailRotor=buildSkycrane(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
  else if(s.craft===2){ravenTailRotor=buildAtlas(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
