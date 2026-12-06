@@ -76,3 +76,23 @@ export const roofAt=(x,z,m=0)=>floodPatients.find(p=>Math.abs(x-p.x)<=5.5+m&&Mat
 export function floodSurface(x,z,h,y){const p=roofAt(x,z);return p?Math.max(h,p.roof):floodWet(x,z,h,y)?Math.max(h,y):h}
 export const boatStops=[{x:172,z:-340,name:'Disabled fishing boat'},{x:640,z:-760,name:'Drifting life raft'}];
 export function maydayPose(i,clock,m=1){const p=boatStops[i]||boatStops[0],t=clock*m,o=i*1.7;return {x:p.x+Math.sin(t*.19+o)*(i?28:19),z:p.z+Math.cos(t*.15+o)*(i?24:14),y:.12*Math.sin(clock*1.7+o),heading:Math.sin(clock*.15+o)*.5}}
+
+
+ // Cliffside group: three at the ledge, one missing farther up the ridge.
+const cliffGroup=[{x:-158,z:-340,name:'Critical climber',elevation:57,critical:true},{x:-156,z:-337,name:'Second climber',elevation:57,critical:false},{x:-160,z:-337,name:'Guide',elevation:57,critical:false}];
+export const cliffGroupTotal=4;
+export function cliffGroupSites(q){return [...cliffGroup,{...(missing[q.missingSite]||missing[0]),critical:false}];}
+export function cliffChoices(q){const ids=q.picked.slice(0,3).every(Boolean)?[3]:[0,1,2];return ids.filter(i=>!q.picked[i]&&q.onboard<q.capacity&&(i===0?q.criticalOnboard<q.stretchers:q.onboard-q.criticalOnboard<q.seated));}
+function cliffAdvance(q){if(q.delivered===4)return {...q,phase:'return'};const ids=cliffChoices(q);if(!ids.length)return {...q,phase:'medical'};const selected=ids.includes(q.selected)?q.selected:ids[0];return {...q,selected,phase:selected===3&&!q.found?'search':'pickup',scan:0};}
+export function cliffSelect(q,i){return q.phase==='pickup'&&i<3&&cliffChoices(q).includes(i)?{...q,selected:i}:q;}
+export const cliffGroupRescue={
+ rescueHospital:{x:145,z:-90},lastKnown:area,
+ rescueState(random=Math.random,p=floodProfile(0,320)){return {delivered:0,picked:[false,false,false,false],selected:0,phase:'pickup',scan:0,found:false,missingSite:clamp(Math.floor(random()*4),0,3),onboard:0,criticalOnboard:0,criticalTime:null,criticalFirst:false,rough:0,medicalPay:0,hospitalTrips:0,baseTrips:0,...p};},
+ rescuePatient(q){return cliffGroupSites(q)[q.selected]||cliffGroup[0];},
+ rescueDestination(q){return q.phase==='return'?basePoint:q.phase==='medical'?(q.criticalOnboard?cliffGroupRescue.rescueHospital:basePoint):q.phase==='search'?area:cliffGroupRescue.rescuePatient(q);},
+ rescueScan(q,{range,above,speed,dt}){if(q.phase!=='search')return q;const scan=range<=24&&above>=8&&above<=40&&speed<=8?Math.min(2,q.scan+Math.max(0,dt)):Math.max(0,q.scan-Math.max(0,dt));return {...q,scan,found:scan>=2-1e-9,phase:scan>=2-1e-9?'pickup':'search'};},
+ rescueHoisted(q){if(q.phase!=='pickup'||!cliffChoices(q).includes(q.selected))return q;const picked=q.picked.slice(),i=q.selected;picked[i]=true;return cliffAdvance({...q,picked,onboard:q.onboard+1,criticalOnboard:q.criticalOnboard+Number(i===0),criticalFirst:q.criticalFirst||(i===0&&!q.picked.some(Boolean))});},
+ rescueDepart(q){return (q.phase==='pickup'||q.phase==='search')&&q.onboard?{...q,phase:'medical'}:q;},
+ rescueLanding(q,{hospital,base,clock,sinkRate=0}){if(q.phase==='return')return {state:q,transferred:false,complete:!!base};if(!q.onboard||(!hospital&&!base)||q.criticalOnboard&&!hospital)return {state:q,transferred:false,complete:false};const critical=q.criticalOnboard,quality=clamp(1-q.rough/10-Math.max(0,sinkRate-1.2)*.18,0,1),delivered=q.delivered+q.onboard;const medicalPay=q.medicalPay+Math.round(critical*(q.medevac?650:350)*quality);const s=cliffAdvance({...q,delivered,onboard:0,criticalOnboard:0,rough:0,medicalPay,criticalTime:critical?clock:q.criticalTime,hospitalTrips:q.hospitalTrips+Number(!!hospital),baseTrips:q.baseTrips+Number(!hospital)});return {state:s,transferred:true,complete:delivered===4&&!!base};},
+ rescueBonus(q){return q.delivered===4?q.medicalPay+(q.criticalFirst?300:0)+(Number.isFinite(q.criticalTime)&&q.criticalTime<=240?450:0):0;}
+};
