@@ -61,6 +61,7 @@ export function flightControls(field, settings, message, calibration = {}) {
     if (!active || !settings.tilt || !Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
     const angle = (screen.orientation?.angle ?? window.orientation ?? 0)*Math.PI/180;
     pad.style.display='none'; clearTimeout(sensorTimer);
+    input.rawBeta=e.beta;input.rawGamma=e.gamma;
     const rad=Math.PI/180,b=e.beta*rad,g=e.gamma*rad;
     // Gravity vector in device coordinates; avoids Euler angle wrap and cross-axis drift.
     const sideGravity=Math.cos(b)*Math.sin(g), pitchGravity=Math.sin(b);

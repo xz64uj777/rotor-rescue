@@ -7,6 +7,7 @@ export function createFlightRecorder(){
  function record(q,force=false){
   if(frozen||!finite(q.t))return;
   const row={t:q.t,speed:value(q.speed),alt:value(q.alt),vertical:value(q.vertical),fuel:value(q.fuel),tension:value(q.tension),peakTension:value(q.tension),swing:value(q.swing),cable:value(q.cable),pitch:value(q.pitch),roll:value(q.roll),thrust:value(q.thrust),hover:!!q.hover,fault:['power','hydraulics'].includes(q.fault)?q.fault:null};
+  for(const key of ['rawBeta','rawGamma','heading','vx','vz','slingX','slingZ'])row[key]=value(q[key]);
   const last=samples[samples.length-1];
   if(last&&row.t<last.t)samples.length=0;
   if(last&&row.t>=last.t&&row.t-last.t<.25&&!force){
@@ -18,7 +19,7 @@ export function createFlightRecorder(){
   while(samples.length&&(samples[0].t<row.t-20||samples.length>84))samples.shift();
  }
  function capture(q){if(!frozen){record(q,true);frozen=samples.map(r=>({...r}));}return frozen.map(r=>({...r}));}
- return {record,capture};
+ return {record,capture,snapshot:()=>samples.map(row=>({...row}))};
 }
 const fmt=(v,suffix='',digits=0)=>finite(v)?v.toFixed(digits)+suffix:'—';
 const pct=v=>finite(v)?fmt(clamp(v,-1,1)*100,'%'):'—';
