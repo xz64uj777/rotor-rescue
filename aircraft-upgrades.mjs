@@ -1,14 +1,24 @@
-// Persistent per-aircraft upgrades; all performance values are game balance.
+// Shared fleet equipment; all performance values are game balance. A future specialized upgrade can use scope:'aircraft'.
 export const upgradeSpecs=Object.freeze({
- fuel:{name:'Auxiliary fuel tank',description:'Adds 5.3 gal per level.',cost:300,step:200},
- cable:{name:'Reinforced sling',description:'Raises simulated cable rating by 15% per level, without raising aircraft lift capacity.',cost:450,step:250},
- winch:{name:'High-speed winch',description:'Raises manual reel speed by 20% per level.',cost:350,step:200},
- thermal:{name:'FLIR thermal camera',description:'Switch to a simulated white-hot search camera during flight. Highlights exposed missing people in night searches; no map pin until located.',cost:1200,step:0,max:1}
+ fuel:{scope:'fleet',name:'Auxiliary fuel tank',description:'Adds 5.3 gal per level.',cost:300,step:200},
+ cable:{scope:'fleet',name:'Reinforced sling',description:'Raises simulated cable rating by 15% per level, without raising aircraft lift capacity.',cost:450,step:250},
+ winch:{scope:'fleet',name:'High-speed winch',description:'Raises manual reel speed by 20% per level.',cost:350,step:200},
+ thermal:{scope:'fleet',name:'FLIR thermal camera',description:'Switch to a simulated white-hot search camera during flight. Highlights exposed missing people in night searches; no map pin until located.',cost:1200,step:0,max:1}
 });
 const level=v=>Math.min(3,Math.max(0,Math.floor(Number(v)||0)));
 export function migrateUpgrades(existing,legacy=0,count=7){
  const result={};
- for(let i=0;i<count;i++){const u=existing?.[i];result[i]={fuel:level(u?.fuel??legacy),cable:level(u?.cable),winch:level(u?.winch),thermal:Number(level(u?.thermal)>0)}}
+ const shared={};
+ for(const [key,spec] of Object.entries(upgradeSpecs)){
+  if(spec.scope!=='fleet')continue;
+  shared[key]=Math.min(spec.max??3,Math.max(0,...Array.from({length:count},(_,i)=>level(existing?.[i]?.[key]??(key==='fuel'?legacy:0)))));
+ }
+ for(let i=0;i<count;i++){
+  result[i]={};
+  for(const [key,spec] of Object.entries(upgradeSpecs)){
+   result[i][key]=spec.scope==='fleet'?shared[key]:Math.min(spec.max??3,level(existing?.[i]?.[key]??(key==='fuel'?legacy:0)));
+  }
+ }
  return result;
 }
 export function aircraftPerformance(upgrades,index){
@@ -31,8 +41,11 @@ export function aircraftFlightProfile(index){
 export function buyUpgrade(upgrades,owned,index,key,credits){
  const spec=Object.hasOwn(upgradeSpecs,key)?upgradeSpecs[key]:null;
  if(!spec||!owned.includes(index)||!upgrades?.[index])return {ok:false,reason:'unavailable'};
- const n=level(upgrades[index][key]),cost=spec.cost+spec.step*n;
+ const normalized=migrateUpgrades(upgrades,0,Math.max(7,index+1));
+ const n=level(normalized[index][key]),cost=spec.cost+spec.step*n;
  if(n>=(spec.max??3))return {ok:false,reason:'max'};
  if(!Number.isFinite(credits)||credits<cost)return {ok:false,reason:'funds'};
- return {ok:true,credits:credits-cost,upgrades:{...upgrades,[index]:{...upgrades[index],[key]:n+1}}};
+ const next={...normalized};
+ for(const i of (spec.scope==='fleet'?Object.keys(next):[index]))next[i]={...next[i],[key]:n+1};
+ return {ok:true,credits:credits-cost,upgrades:next};
 }

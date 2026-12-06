@@ -14,7 +14,7 @@ import {relativeOffset,forecastCargo,clearanceAbove} from './cargo-guidance.mjs?
 import {slingPickup} from './sling-pickup.mjs?v=rotor51b';
 import * as roofContract from './rooftop-mission.mjs?v=rotor42';
 import * as gridContract from './grid-mission.mjs?v=rotor49';
-import {aircraftPerformance,aircraftFlightProfile} from './aircraft-upgrades.mjs?v=rotor80';
+import {aircraftPerformance,aircraftFlightProfile} from './aircraft-upgrades.mjs?v=rotor81';
 import {radioReading} from './radio-search.mjs?v=rotor57a';
 import {missionVariation as defaultVariation} from './mission-variations.mjs?v=rotor56';
 import {whiteoutRoute} from './whiteout-routes.mjs?v=rotor56';
@@ -478,7 +478,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  function applyQuality(){quality=qualityLevels[s.graphics]||qualityLevels.High;renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixel));const useShadow=quality.shadow>0;if(renderer.shadowMap)renderer.shadowMap.enabled=useShadow;sun.castShadow=useShadow;if(useShadow&&sun.shadow.mapSize.x!==quality.shadow){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(quality.shadow,quality.shadow)}terrainMat.map=quality.detail?groundTex:null;terrainMat.needsUpdate=true;detail.visible=quality.detail>=1;ultraDetail.visible=quality.detail>=3;craftDetails.visible=quality.detail>=1;rotorDiscs.forEach(o=>o.visible=quality.detail>=1);clouds.visible=quality.detail>=1;scene.traverse(o=>{if(o.isMesh&&o.material)o.material.needsUpdate=true});applyWeather()}
  applyQuality();
  const hoistDuration=rescueMission?6:([3.5,4,4.5,4,6,1,6,7][id]||4), pickupRadius=(rescueMission?6:([7,7,6,5,4,11,5,6][id]||6))*rules.tolerance;
- const equipment=aircraftPerformance(s.owned?.includes(s.craft)?s.aircraftUpgrades:null,s.craft),fuelCapacity=(recoveryMission||rescueMission||nightSearch||boatMission||fireMission||offshore||roofMission||whiteout||cableMission?air[1]*(cableMission?2.7:2.5):industrial?air[1]*3.5:air[1])+equipment.fuelLitres+hq.fuelLitres,fuelBurnScale=fireMission?.62:rescueMission?.8:timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:cableMission?.72:1;let forwardFuel=forwardReserve,forwardRefueling=false;let x=forwardStart?.x??0,z=forwardStart?.z??0,y=(forwardStart?forwardGround+.30:padTop)+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ const equipment=aircraftPerformance(s.aircraftUpgrades,s.craft),fuelCapacity=(recoveryMission||rescueMission||nightSearch||boatMission||fireMission||offshore||roofMission||whiteout||cableMission?air[1]*(cableMission?2.7:2.5):industrial?air[1]*3.5:air[1])+equipment.fuelLitres+hq.fuelLitres,fuelBurnScale=fireMission?.62:rescueMission?.8:timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:cableMission?.72:1;let forwardFuel=forwardReserve,forwardRefueling=false;let x=forwardStart?.x??0,z=forwardStart?.z??0,y=(forwardStart?forwardGround+.30:padTop)+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
  const checkpointKey='rotor-rescue-flight-v1-'+id;let checkpointAt=-5,checkpointPhase='';
  function clearCheckpoint(){if(roofMission&&!practice)try{localStorage.removeItem(checkpointKey)}catch{}}
  function saveCheckpoint(force=false){
@@ -547,7 +547,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   return loadClearance>.2?'Lower load '+Math.ceil(loadClearance/.3048)+' ft':'Hold load steady';
  }
  const cameraButton=field.querySelector('#cameraView');field.append(cameraButton);
- const hasThermal=Boolean(s.owned?.includes(s.craft)&&s.aircraftUpgrades?.[s.craft]?.thermal);
+ const hasThermal=Boolean(s.aircraftUpgrades?.[s.craft]?.thermal);
  let thermalActive=false;
  const thermalTarget=hasThermal&&(nightSearch||nightRescueMission)?new T.Group():null;
  if(thermalTarget){scene.add(thermalTarget);const hot=new T.MeshBasicMaterial({color:0xffffff,fog:false});const torso=new T.Mesh(new T.SphereGeometry(1,12,8),hot);torso.scale.set(.42,.68,.28);torso.position.y=.86;thermalTarget.add(torso);const head=new T.Mesh(new T.SphereGeometry(.24,12,8),hot);head.position.y=1.62;thermalTarget.add(head);const glow=new T.Sprite(new T.SpriteMaterial({map:cloudTex,color:0xffffff,fog:false,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending}));glow.scale.set(3.5,3.5,1);glow.position.y=.9;thermalTarget.add(glow);thermalTarget.visible=false;}
