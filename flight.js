@@ -438,20 +438,6 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  if(s.craft===3){fuselage.forEach(o=>o.visible=false);loftAirframe([[-4.3,.12,.15,.02],[-4, .75,.64,.02],[-3.4,1.19,1.02,.03],[-2.5,1.28,1.07,.04],[2.6,1.28,1.07,.04],[3.5,1.12,.93,.05],[3.9,.74,.68,.08],[4.15,.12,.15,.12]],ivory,craft);ell(glass,0,.27,-3.89,.89,.65,.49,craft);box(orange,0,-.54,.2,2.32,.32,6.7,craft);loftAirframe([[2.25,.65,.3,.78],[2.75,.83,.77,1.02],[3.35,.83,.77,1.02],[3.85,.48,.35,.82]],orange,craft);for(let side of [-1,1])for(let j=0;j<5;j++){box(glass,side*1.24,.36,-2+j*.92,.07,.47,.56,craftDetails)}}
  else if(s.craft===2){fuselage.forEach(o=>o.visible=false);loftAirframe([[-2.65,.08,.13,.1],[-2.35,.75,.62,.05],[-1.6,1.16,.88,.02],[-.7,1.29,.99,0],[1.4,1.24,.94,0],[2.2,.86,.68,.11],[2.65,.23,.26,.19]],ivory,craft);ell(glass,0,.23,-2.03,1.05,.72,.75,craft);ell(orange,0,-.62,.1,1.12,.36,2.04,craft)}
  else if(s.craft===0){fuselage.forEach(o=>o.visible=false);loftAirframe([[-2.55,.08,.08,.14],[-2.2,.7,.55,.07],[-1.45,1.07,.89,.04],[-.35,1.19,1,0],[1.2,.98,.78,.04],[1.9,.56,.5,.12],[2.25,.16,.2,.16]],ivory,craft);ell(glass,0,.19,-1.82,.99,.72,.81,craft);ell(orange,0,-.55,-.1,1.14,.49,1.96,craft);ell(orange,0,.86,.42,.69,.41,1.02,craft)}
- if(s.craft===4){
-  // Refined Skycrane airframe: tapered cockpit, glazed crew pod, twin turboshafts, and raised tail.
-  craft.children.forEach(o=>{if(o.isMesh)o.visible=false});
-  const craneIvory=0xd5d9d2,craneOrange=0xe75b2a,craneGlass=0x1b3942,craneDark=0x30383a;
-  loftAirframe([[-3.72,.10,.13,.10],[-3.38,.70,.59,.05],[-2.7,1.16,.91,0],[-1.7,1.36,1.02,0],[1.48,1.30,.96,.04],[2.45,1.06,.76,.08],[3.08,.50,.43,.12],[3.31,.10,.12,.15]],craneIvory,craft);
-  ell(craneGlass,0,.22,-3.24,.93,.68,.56,craft);tube(craft,[0,.16,-3.58],[0,.68,-3.17],.05,craneDark);ell(craneOrange,0,-.57,-.72,1.31,.42,1.98,craft);
-  for(const sign of [-1,1]){
-   for(const z of [-1.45,-.38,.76,1.65]){box(0x111e22,sign*1.31,.31,z,.06,.52,.50,craft);box(craneGlass,sign*1.35,.32,z,.035,.40,.40,craft)}
-   tube(craft,[sign*.98,-.25,-.95],[sign*1.58,-1.02,-.20],.09,craneOrange);tube(craft,[sign*1.58,-1.02,-.20],[sign*1.58,-1.02,1.35],.09,craneOrange);tube(craft,[sign*.98,-.25,1.10],[sign*1.58,-1.02,1.35],.09,craneOrange);
-   ell(craneDark,sign*.69,1.02,.20,.48,.33,1.12,craft);ell(0x22292b,sign*.70,1.02,.98,.27,.20,.22,craft);ell(sign<0?0xff4335:0x43df91,sign*1.47,-.1,1.95,.08,.1,.13,craft);
-   for(const z of [-1.35,1.45]){tube(craft,[sign*.88,-.42,z],[sign*1.40,-1.20,z],.12,craneDark);const wheel=mesh(new T.CylinderGeometry(.34,.34,.25,16),craneDark,sign*1.45,-1.20,z,craft);wheel.rotation.z=Math.PI/2;const hub=mesh(new T.CylinderGeometry(.13,.13,.27,12),0xb6bcb5,sign*1.45,-1.20,z,craft);hub.rotation.z=Math.PI/2}
-  }
-  tube(craft,[0,.53,2.28],[0,.74,4.03],.25,craneOrange);tube(craft,[0,.74,4.03],[0,1.03,6.07],.14,craneIvory);box(craneOrange,0,1.68,5.87,.22,1.76,1.06,craft);box(craneIvory,0,.91,5.16,2.45,.16,.72,craft);
- }
  const rotors=[];function rotor(x,y,z,r){let group=new T.Group();craft.add(group);group.position.set(x,y,z);mesh(new T.CylinderGeometry(.21,.28,.19,12),0x8e9696,0,-.06,0,group);if(s.craft===3||s.craft===4||(s.craft===5||s.craft===6)){const count=s.craft===4?6:s.craft===6?5:s.craft===5?4:3;for(let a=0;a<count;a++){const blade=new T.Group();blade.rotation.y=a*Math.PI*2/count;group.add(blade);box(black,r/2,0,0,r,.055,.24,blade);box(0xe5cf83,r-.14,.032,0,.28,.025,.24,blade)}}else for(let a=0;a<2;a++){let b=box(black,0,0,0,r*2,.045,.15,group);b.rotation.y=a*Math.PI/2;for(let sign of [-1,1]){const tip=box(0xe5cf83,sign*(r-.18),.028,0,.34,.024,.16,group);tip.position.applyAxisAngle(new T.Vector3(0,1,0),a*Math.PI/2);tip.rotation.y=a*Math.PI/2}}rotors.push(group);const disc=new T.Mesh(new T.CircleGeometry(r,48),discMat);disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.035,z);craft.add(disc);rotorDiscs.push(disc)}
  const side=s.craft===3?1.3:s.craft===2?1.23:1.07,doorZ=s.craft===3?.15:s.craft===2?.4:.45;
  if(s.craft!==4&&(s.craft!==5&&s.craft!==6))for(let sign of [-1,1]){const bx=sign*side;box(0x34444a,bx,.08,doorZ,.045,.96,s.craft===3?1.5:1.05,craftDetails);
@@ -483,12 +469,6 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  }
  else if(s.craft===4){tube(craft,[0,1.25,-.25],[0,2.1,-.25],.18,black);rotor(0,2.15,-.25,6.1);box(orange,0,1.7,5.0,.18,1.65,.8,craft);box(orange,0,1.0,4.3,2.6,.12,.55,craft);let tail=box(black,.25,1.65,5.1,.08,2.1,.14,craft);tail.rotation.x=.7}
  else if(s.craft===1){for(let x of [-1,1])for(let z of [-1,1]){tube(craft,[0,.2,0],[x*2.3,.65,z*1.8],.16,orange);rotor(x*2.3,.85,z*1.8,1.65)}}else{tube(craft,[0,.03,1],[0,.58,5.1],.27,orange);box(orange,0,1.03,4.85,.17,1.3,.8,craft);box(ivory,0,.54,3.7,2.3,.12,.52,craft);tube(craft,[0,.9,0],[0,1.52,0],.12,black);rotor(0,1.55,0,s.craft===2?4.9:4.35);let tail=box(black,.18,.95,5,.09,1.9,.13,craft);tail.rotation.x=.7}
- // Exposed tail rotors on the light and utility helicopters; ducted fan on the Skycrane.
- if([0,2,4].includes(s.craft)){const y=s.craft===4?1.7:1.05,z=s.craft===4?6.14:s.craft===0?5.28:5.70,sign=-1;
-  if(s.craft===4){const shroud=mesh(new T.TorusGeometry(.70,.10,10,32),0x353d3e,0,y,z,craft);shroud.rotation.y=Math.PI/2;}
-  const fan=new T.Group();craft.add(fan);fan.position.set(0,y,z);fan.userData.spinAxis='x';ell(0xc8cdc7,0,0,0,.14,.16,.16,fan);
-  for(let j=0;j<(s.craft===4?8:4);j++){const a=j*Math.PI*2/(s.craft===4?8:4),b=box(0x333b3c,0,0,0,.045,s.craft===4?.43:.56,.12,fan);b.position.set(0,Math.cos(a)*(s.craft===4?.32:.34),Math.sin(a)*(s.craft===4?.32:.34));b.rotation.x=a;}rotors.push(fan);
- }
  craft.traverse(o=>{if(o.isMesh&&!rotorDiscs.includes(o))o.castShadow=true});
  const wake=new T.Group();scene.add(wake);const wakeMaterial=new T.MeshBasicMaterial({color:0xd3f5f6,transparent:true,opacity:.34,depthWrite:false,side:T.DoubleSide});if(boatMission){for(let j=0;j<9;j++){const w=new T.Mesh(new T.RingGeometry(1.5+j*.55,1.65+j*.55,32,1,Math.PI*.1,Math.PI*.8),wakeMaterial);w.rotation.x=-Math.PI/2;w.position.set(0,.04,j*.75);wake.add(w)}}
  const wash=new T.Group();scene.add(wash);const washMat=new T.MeshBasicMaterial({color:0xe5eff0,transparent:true,opacity:.25,depthWrite:false,side:T.DoubleSide});for(let j=0;j<3;j++){const w=new T.Mesh(new T.RingGeometry(.91,1,48),washMat);w.rotation.x=-Math.PI/2;wash.add(w)}
@@ -861,7 +841,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   if(recoveringAircraft){
    if(p.y<=supportSurface(p.x,p.z)+.02)brokenDrop=null;
   }else{
-  rotors.forEach(r=>r.rotation[r.userData.spinAxis||'y']+=dt*23);if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;cameraOffset.set(p.x+8,p.y+5,p.z+12);camera.position.lerp(cameraOffset,1-Math.exp(-dt*5));camera.lookAt(p);
+  rotors.forEach(r=>r.rotation.y+=dt*23);if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;cameraOffset.set(p.x+8,p.y+5,p.z+12);camera.position.lerp(cameraOffset,1-Math.exp(-dt*5));camera.lookAt(p);
   try{renderer.render(scene,camera)}catch(e){finish(false,(d.reason||'Sling cable snapped')+'. Cargo lost.');return}
   if(d.age>=3||d.age>=.65&&p.y<=supportSurface(p.x,p.z)+.02){finish(false,(d.reason||'Sling cable snapped from excessive tension')+'. Cargo lost.');}return;
   }
@@ -1050,7 +1030,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  }else if(industrial){const p=objective(),error=Math.hypot(lx-p.x,lz-p.z),swing=Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(1,slingLength)))*180/Math.PI;if(slingLifted)maxSwing=Math.max(maxSwing,swing);const near=error<=difficulty.placement,slow=Math.hypot(vx,vz)<1.6&&Math.hypot(swingVx,swingVz)<1.2&&Math.abs(vy)<1.3;const ready=near&&loadSupported;if(ready&&!releaseReady)msg('Dispatch: load supported. Clear to release.');releaseReady=ready;if(error<75&&!approachCalled){approachCalled=true;msg('Dispatch: delivery platform ahead. Reduce speed and lower gently.')}if(swing>22&&clock-lastSwingWarning>12){lastSwingWarning=clock;msg('Dispatch: easy on the controls. Load swing increasing.')}if(slingLifted&&((ly<loadFloor-.7&&!near)||(!near&&ly<loadFloor-.15&&Math.hypot(vx,vz)>2)||blocks.some(b=>Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'Sling load struck terrain or an obstacle. Climb for clearance.');return}}else if(slingLifted&&Math.hypot(x,z)>10&&((Math.hypot(lx-depot.x,lz-depot.z)>6*rules.tolerance&&ly<loadFloor-.15)||blocks.some(b=>Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'Sling load struck an obstacle. Climb for clearance.');return}
  payload.position.set(lx,Math.max(loadFloor,ly),lz);if(industrial||roofMission||offshore)winch.textContent=releaseReady?'Release now':currentAirliftPhase().action;
  hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
- }rotors.forEach((r,j)=>r.rotation[r.userData.spinAxis||'y']+=dt*23*(s.craft===3&&j===1?-1:1));if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
+ }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
  const lineOut=rope.visible;
  if(truckMission&&!recoveringAircraft)updateCargoGuidance(lineOut);
  if(hookShortcut.hidden===lineOut)hookShortcut.hidden=!lineOut;
