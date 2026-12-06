@@ -6,18 +6,20 @@ export const ravenSections=[
  [-.55,1.36,1.01,0],[.25,1.37,1.01,0],[1.05,1.34,.99,.02],
  [1.62,1.20,.90,.07],[2.02,.93,.72,.13],[2.33,.54,.48,.21],[2.48,.25,.28,.28],[2.56,.025,.035,.30]
 ];
+// H145 D3-inspired nose and fuller clamshell-door cabin, on the existing flight datum.
+export const h145Sections=[[-2.48,0.028,0.045,-0.18],[-2.37,0.39,0.26,-0.14],[-2.15,0.79,0.54,-0.08],[-1.82,1.07,0.75,0.015],[-1.47,1.23,0.89,0.04],[-1.02,1.31,0.96,0.03],[-0.52,1.36,0.995,0.015],[0.25,1.37,1,0.015],[1.05,1.36,0.99,0.02],[1.65,1.27,0.94,0.06],[2.03,1.02,0.79,0.1],[2.32,0.72,0.58,0.15],[2.48,0.38,0.35,0.22],[2.56,0.025,0.035,0.3]];
 const mix=(a,b,t)=>a+(b-a)*t;
-export function ravenSurface(z,angle,offset=0){
- const q=ravenSections;let i=0;
+export function ravenSurface(z,angle,offset=0,variant='raven'){
+ const q=variant==='h145'?h145Sections:ravenSections;let i=0;
  while(i<q.length-2&&z>q[i+1][0])i++;
  const a=q[i],b=q[i+1],t=Math.max(0,Math.min(1,(z-a[0])/(b[0]-a[0])));
  const w=mix(a[1],b[1],t),h=mix(a[2],b[2],t),cy=mix(a[3],b[3],t);
  // Rounded cabin cross-section, with slightly flatter doors than a pure ellipse.
- const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),.83);
+ const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),variant==='h145'?.72:.83);
  return [(w+offset)*shape(Math.cos(angle)),cy+(h+offset)*shape(Math.sin(angle)),z];
 }
 export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='raven'){
- const h145=variant==='h145';
+ const h145=variant==='h145',sampleCabin=(z,angle,offset=0)=>ravenSurface(z,angle,offset,variant);
  const orange=h145?0xc82e32:0xe76019,cream=h145?0xf3f5f2:0xf1eee1,dark=0x252d31,metal=0x8b9293;
  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.13,side:T.DoubleSide});
  const glazing=new T.MeshStandardMaterial({color:0x203744,metalness:.38,roughness:.15,side:T.DoubleSide});
@@ -37,7 +39,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   const m=new T.Mesh(g,material);m.castShadow=true;parent.add(m);return m;
  }
  // Color bands are painted into the curved skin, not stacked blocks.
- surface(72,48,(u,v)=>ravenSurface(mix(-2.48,2.56,u),v*Math.PI*2),paint,craft,(p)=>{
+ surface(72,48,(u,v)=>sampleCabin(mix(-2.48,2.56,u),v*Math.PI*2),paint,craft,(p)=>{
   const [x,y,z]=p;
   const nose=z<-.94-y*.83;
   const aftStripe=z>1.86-y*.73&&z<2.20-y*.73;
@@ -49,7 +51,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
    const corner=.14,edge=Math.min(u,1-u);
    const inset=edge<corner?corner*(1-Math.sqrt(Math.max(0,1-((corner-edge)/corner)**2))):0;
    const a=mix(a0,a1,inset+(1-2*inset)*v);
-   return ravenSurface(mix(z0,z1,u),side>0?a:Math.PI-a,offset);
+   return sampleCabin(mix(z0,z1,u),side>0?a:Math.PI-a,offset);
   },material);
  }
  function window(side,z0,z1,a0,a1){
@@ -60,19 +62,23 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
  }
  for(const side of [-1,1]){
   // Split wraparound windscreen, orange center pillar, chin and cabin windows.
-  window(side,-2.28,-1.17,.18,1.49);
+  window(side,h145?-2.25:-2.28,h145?-1.11:-1.17,.18,1.49);
   window(side,-1.09,-.47,.06,.79);
-  window(side,-.35,.57,.03,.66);
-  window(side,.69,1.40,.05,.64);
+  window(side,-.35,h145?.68:.57,.03,.66);
+  window(side,h145?.80:.69,h145?1.55:1.40,.05,.64);
   window(side,-2.08,-1.48,-.58,-.23);
   // Door seams, handles, boarding step and small equipment access panels.
-  for(const z of [-.43,1.48]){
-   const a=ravenSurface(z,-.56,.019),b=ravenSurface(z,.77,.019);
+  for(const z of h145?[-.43,1.63]:[-.43,1.48]){
+   const a=sampleCabin(z,-.56,.019),b=sampleCabin(z,.77,.019);
    if(side<0){a[0]*=-1;b[0]*=-1;}
-   const mid=ravenSurface(z,.10,.023);mid[0]*=side;
+   const mid=sampleCabin(z,.10,.023);mid[0]*=side;
    tube(details,a,mid,.009,0x6c655e);tube(details,mid,b,.009,0x6c655e);
   }
   for(const z of [-.52,.66])box(dark,side*1.38,-.19,z,.075,.065,.22,details);
+  if(h145){
+   const railA=sampleCabin(-.40,.76,.04),railB=sampleCabin(1.57,.76,.04);railA[0]*=side;railB[0]*=side;tube(details,railA,railB,.023,metal);
+   for(const z of [1.71,2.03]){const p=sampleCabin(z,-.16,.055);p[0]*=side;box(metal,...p,.055,.08,.14,details);}
+  }
   tube(craft,[side*1.15,-.70,-.55],[side*1.43,-.79,-.55],.037,metal);
   tube(craft,[side*1.16,-.72,1.17],[side*1.43,-.79,1.17],.037,metal);
   tube(craft,[side*1.43,-.79,-.57],[side*1.43,-.79,1.19],.04,dark);
@@ -89,7 +95,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   for(const z of [-1.2,1.24])box(metal,skidX,-1.22,z,.18,.07,.24,details);
  }
  // Sculpted upper engine cowling, paired intakes and metal exhaust outlets.
- ell(orange,0,.94,.21,1.12,.45,1.83,craft);
+ ell(orange,0,.94,h145?.29:.21,h145?1.09:1.12,h145?.42:.45,1.83,craft);
  ell(orange,0,1.27,-.28,.69,.25,.75,craft);
  for(const side of [-1,1]){
   ell(orange,side*.64,1.01,.67,.49,.42,1.45,craft);
@@ -108,6 +114,10 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   return [mix(a[1],b[1],t)*Math.cos(ang),mix(a[3],b[3],t)+mix(a[2],b[2],t)*Math.sin(ang),z];
  },paint,craft,()=>orange);
  const ductY=.67,ductZ=4.69;
+ if(h145){
+  // Rear clamshell door split and hinge line follow the curved cabin surface.
+  for(const theta of [Math.PI*.5,Math.PI*1.5])for(let z=1.72;z<2.46;z+=.10){const p=sampleCabin(z,theta,.018),q=sampleCabin(Math.min(z+.1,2.48),theta,.018);tube(details,p,q,.012,dark);}
+ }
  const duct=mesh(new T.TorusGeometry(.60,.145,14,48),orange,0,ductY,ductZ,craft);duct.rotation.y=Math.PI/2;duct.scale.y=1.12;
  const lining=mesh(new T.TorusGeometry(.48,.035,10,40),dark,0,ductY,ductZ,craft);lining.rotation.y=Math.PI/2;lining.scale.y=1.12;
  // Fin above/below the duct with tapered leading edge.
@@ -154,7 +164,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
    const texture=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
    const marking=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
    for(const side of [-1,1]){
-    const m=surface(16,8,(u,v)=>ravenSurface(mix(-.43,1.21,side>0?u:1-u),side>0?mix(-.55,-.22,1-v):Math.PI-mix(-.55,-.22,1-v),.037),marking,details);
+    const m=surface(16,8,(u,v)=>sampleCabin(mix(-.43,1.21,side>0?u:1-u),side>0?mix(-.55,-.22,1-v):Math.PI-mix(-.55,-.22,1-v),.037),marking,details);
     const uv=[];for(let j=0;j<=16;j++)for(let i=0;i<=8;i++)uv.push(j/16,1-i/8);m.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));m.castShadow=false;
    }
    // Flight cleanup already disposes geometry/materials; dispose this shared map
