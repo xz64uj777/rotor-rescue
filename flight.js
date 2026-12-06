@@ -1,6 +1,4 @@
-import {buildFalcon} from './falcon-airframe.mjs?v=rotor69';
-import {buildChinook,buildSkycrane} from './heavy-airframes.mjs?v=rotor74';
-import {buildAtlas} from './atlas-airframe.mjs?v=rotor73';
+import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=rotor78';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
 import {midnightHospital,midnightState,midnightPickup,midnightDepart,midnightLanding} from './midnight-rescue.mjs?v=rotor64';
@@ -34,7 +32,6 @@ import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
-import {buildRaven} from './raven-airframe.mjs?v=rotor76';
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving,precision=false,softCruise=false){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
@@ -443,27 +440,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  // Sculpted procedural airframes: continuous lofted cross sections rather than rectangular body shells.
  // Atlas no longer uses the shared loft.
  const rotors=[];function rotor(x,y,z,r){
-  const group=new T.Group();craft.add(group);group.position.set(x,y,z);
-  const count=s.craft===4?6:s.craft===6?5:s.craft===3?3:4,hubMetal=0x899194;
-  mesh(new T.CylinderGeometry(.20,.28,.18,16),hubMetal,0,-.065,0,group);
-  mesh(new T.CylinderGeometry(.12,.16,.13,12),0x4b5355,0,-.19,0,group);
-  const chord=s.craft===3||s.craft===4?.24:s.craft===5||s.craft===6?.20:.15;
-  for(let j=0;j<count;j++){
-   const blade=new T.Group();blade.rotation.y=j*Math.PI*2/count;group.add(blade);
-   const root=Math.min(.30,r*.13),tip=r,half=chord/2;
-   const outline=[[root,-half*.55],[r*.22,-half],[r*.82,-half],[tip,-half*.47],[tip,half*.47],[r*.82,half],[r*.22,half],[root,half*.55]];
-   const pos=[],idx=[],thick=.022;
-   for(const top of [false,true])for(const [xx,zz] of outline)pos.push(xx,(top?1:-1)*thick,zz);
-   const n=outline.length;
-   // Outward-facing lower and upper faces (x,z outline is counterclockwise).
-   for(let k=1;k<n-1;k++)idx.push(0,k,k+1,n,n+k+1,n+k);
-   for(let k=0;k<n;k++){const l=(k+1)%n;idx.push(k,n+k,l,l,n+k,n+l);}
-   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
-   mesh(geo,black,0,0,0,blade);
-   box(0xe5cf83,r-.16,.024,0,.24,.009,chord*.88,blade);
-   box(hubMetal,root*.66,-.035,0,root*.85,.10,chord*.74,blade);
-   tube(blade,[.08,-.15,.055],[root+.07,-.04,.07],.024,hubMetal);
-  }
+  const group=fleetRotor(T,craft,s.craft,{mesh,box,tube},x,y,z,r);
   rotors.push(group);const disc=new T.Mesh(new T.CircleGeometry(r,48),discMat);
   disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.035,z);craft.add(disc);rotorDiscs.push(disc);
  }
@@ -480,12 +457,8 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const strobe=ell(0xffdfc9,0,(s.craft===5||s.craft===6)?2.05:1.16,(s.craft===5||s.craft===6)?4.93:s.craft===3?2.4:.7,.12,.07,.12,craftDetails);strobe.material=new T.MeshBasicMaterial({color:0xff4636});
  const searchlight=new T.SpotLight(0xfff0cc,0,90,.55,.55,1.3);searchlight.position.set(0,-.8,-.7);searchlight.target.position.set(0,-30,-5);craft.add(searchlight,searchlight.target);const lampHousing=ell(0x303a3e,0,-.92,-.9,.22,.22,.25,craft);const lampLens=ell(0xfff1bb,0,-1.08,-.93,.15,.07,.17,craft);lampLens.material=new T.MeshBasicMaterial({color:0xfff1bb});
  let ravenTailRotor=null;
- if(s.craft===0){ravenTailRotor=buildFalcon(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
- else if((s.craft===5||s.craft===6)){ravenTailRotor=buildRaven(T,craft,craftDetails,{mesh,box,ell,tube,rotor},s.craft===6?'h145':'raven');if(s.craft===6){craft.scale.set(1.05,1,1.08);}}
- else if(s.craft===3){buildChinook(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
- else if(s.craft===4){ravenTailRotor=buildSkycrane(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
- else if(s.craft===2){ravenTailRotor=buildAtlas(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
- else if(s.craft===1){buildKestrel(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}else{tube(craft,[0,.03,1],[0,.58,5.1],.27,orange);box(orange,0,1.03,4.85,.17,1.3,.8,craft);box(ivory,0,.54,3.7,2.3,.12,.52,craft);tube(craft,[0,.9,0],[0,1.52,0],.12,black);rotor(0,1.55,0,s.craft===2?4.9:4.35);let tail=box(black,.18,.95,5,.09,1.9,.13,craft);tail.rotation.x=.7}
+ if(s.craft===1){buildKestrel(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
+ else{ravenTailRotor=fleetAirframe(T,craft,craftDetails,s.craft,{mesh,box,ell,tube,rotor})||null;}
  craft.traverse(o=>{if(o.isMesh&&!rotorDiscs.includes(o))o.castShadow=true});
  const wake=new T.Group();scene.add(wake);const wakeMaterial=new T.MeshBasicMaterial({color:0xd3f5f6,transparent:true,opacity:.34,depthWrite:false,side:T.DoubleSide});if(boatMission){for(let j=0;j<9;j++){const w=new T.Mesh(new T.RingGeometry(1.5+j*.55,1.65+j*.55,32,1,Math.PI*.1,Math.PI*.8),wakeMaterial);w.rotation.x=-Math.PI/2;w.position.set(0,.04,j*.75);wake.add(w)}}
  const wash=new T.Group();scene.add(wash);const washMat=new T.MeshBasicMaterial({color:0xe5eff0,transparent:true,opacity:.25,depthWrite:false,side:T.DoubleSide});for(let j=0;j<3;j++){const w=new T.Mesh(new T.RingGeometry(.91,1,48),washMat);w.rotation.x=-Math.PI/2;wash.add(w)}
