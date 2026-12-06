@@ -455,8 +455,9 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
    const pos=[],idx=[],thick=.022;
    for(const top of [false,true])for(const [xx,zz] of outline)pos.push(xx,(top?1:-1)*thick,zz);
    const n=outline.length;
-   for(let k=1;k<n-1;k++)idx.push(0,k+1,k,n,n+k,n+k+1);
-   for(let k=0;k<n;k++){const l=(k+1)%n;idx.push(k,l,n+k,l,n+l,n+k);}
+   // Outward-facing lower and upper faces (x,z outline is counterclockwise).
+   for(let k=1;k<n-1;k++)idx.push(0,k,k+1,n,n+k+1,n+k);
+   for(let k=0;k<n;k++){const l=(k+1)%n;idx.push(k,n+k,l,l,n+k,n+l);}
    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
    mesh(geo,black,0,0,0,blade);
    box(0xe5cf83,r-.16,.024,0,.24,.009,chord*.88,blade);
