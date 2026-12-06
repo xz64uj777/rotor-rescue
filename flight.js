@@ -14,7 +14,7 @@ import {relativeOffset,forecastCargo,clearanceAbove} from './cargo-guidance.mjs?
 import {slingPickup} from './sling-pickup.mjs?v=rotor51b';
 import * as roofContract from './rooftop-mission.mjs?v=rotor42';
 import * as gridContract from './grid-mission.mjs?v=rotor49';
-import {aircraftPerformance,aircraftFlightProfile} from './aircraft-upgrades.mjs?v=rotor56';
+import {aircraftPerformance,aircraftFlightProfile} from './aircraft-upgrades.mjs?v=rotor80';
 import {radioReading} from './radio-search.mjs?v=rotor57a';
 import {missionVariation as defaultVariation} from './mission-variations.mjs?v=rotor56';
 import {whiteoutRoute} from './whiteout-routes.mjs?v=rotor56';
@@ -547,6 +547,11 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   return loadClearance>.2?'Lower load '+Math.ceil(loadClearance/.3048)+' ft':'Hold load steady';
  }
  const cameraButton=field.querySelector('#cameraView');field.append(cameraButton);
+ const hasThermal=Boolean(s.owned?.includes(s.craft)&&s.aircraftUpgrades?.[s.craft]?.thermal);
+ let thermalActive=false;
+ const thermalTarget=hasThermal&&(nightSearch||nightRescueMission)?new T.Group():null;
+ if(thermalTarget){scene.add(thermalTarget);const hot=new T.MeshBasicMaterial({color:0xffffff,fog:false});const torso=new T.Mesh(new T.SphereGeometry(1,12,8),hot);torso.scale.set(.42,.68,.28);torso.position.y=.86;thermalTarget.add(torso);const head=new T.Mesh(new T.SphereGeometry(.24,12,8),hot);head.position.y=1.62;thermalTarget.add(head);const glow=new T.Sprite(new T.SpriteMaterial({map:cloudTex,color:0xffffff,fog:false,transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending}));glow.scale.set(3.5,3.5,1);glow.position.y=.9;thermalTarget.add(glow);thermalTarget.visible=false;}
+ if(hasThermal){const thermalButton=document.createElement('button');thermalButton.type='button';thermalButton.textContent='FLIR OFF';thermalButton.setAttribute('aria-pressed','false');thermalButton.style.cssText='position:absolute;z-index:4;right:max(12px,env(safe-area-inset-right));top:calc(43% - 76px);min-height:44px;width:58px;padding:3px;border-radius:8px;border:1px solid #ffffff66;background:#21342fea;color:white;font-size:11px;font-weight:700;touch-action:manipulation';field.append(thermalButton);thermalButton.onclick=()=>{if(paused||ended)return;thermalActive=!thermalActive;thermalButton.textContent=thermalActive?'FLIR ON':'FLIR OFF';thermalButton.setAttribute('aria-pressed',String(thermalActive));thermalButton.style.background=thermalActive?'#495c48':'#21342fea';renderer.domElement.style.filter=thermalActive?'grayscale(1) contrast(1.35) brightness(1.15)':'';if(!thermalActive&&thermalTarget)thermalTarget.visible=false;msg(thermalActive?'FLIR white-hot · sweep for bright heat signatures':'Normal camera restored');};}
  const cablePanel=document.createElement('div');cablePanel.className='sling-panel';cablePanel.hidden=true;let cableDisplay=null,stressBar=null,stressText=null,clearanceText=null,stressSmooth=0,lastStressWarning=-100;let precisionHover=false,yawFiltered=0;
  function stopCable(){cableCommand=0;cablePointer=null;cableKey=null;}
  if(truckMission){cablePanel.setAttribute('role','group');cablePanel.setAttribute('aria-label','Sling cable length');cablePanel.innerHTML='<section class="sling-stress"><span>CABLE TENSION</span><b>0%</b><meter min="0" max="100" low="70" high="90" optimum="0" value="0" aria-label="Estimated cable tension as percent of simulated sling rating"></meter></section><small>SLING CABLE</small><output aria-label="Cable length">— ft</output><small class="load-clearance" aria-live="off">Clearance — ft</small><div><button type="button" data-reel="-1" aria-label="Hold to reel cable in">↑ Reel in</button><button type="button" data-reel="1" aria-label="Hold to lower cable">↓ Lower</button></div>';field.append(cablePanel);cableDisplay=cablePanel.querySelector('output');clearanceText=cablePanel.querySelector('.load-clearance');stressBar=cablePanel.querySelector('meter');stressText=cablePanel.querySelector('.sling-stress b');for(const b of cablePanel.querySelectorAll('button')){const command=Number(b.dataset.reel);b.onpointerdown=e=>{if(paused||ended||(!aboard&&grounded)||cablePointer!==null)return;e.preventDefault();cablePointer=e.pointerId;cableKey=null;b.setPointerCapture(e.pointerId);cableCommand=command;};b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{if(e.pointerId===cablePointer)stopCable()};b.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&(aboard||!grounded)&&!paused&&!ended){e.preventDefault();e.stopPropagation();cableKey=e.key;cableCommand=command;}};b.onkeyup=e=>{if(e.key===cableKey){e.preventDefault();stopCable()}};b.onblur=()=>{if(cableKey!==null)stopCable()};}}
@@ -934,6 +939,16 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  if(forwardBase){const service=forwardFuelStep({fuel,capacity:fuelCapacity,reserve:forwardFuel,dt,grounded,onPad:onForwardPad(forwardBase,x,z),winchBusy:Boolean(hoist||cableDeploy||cableDown)});fuel=service.fuel;forwardFuel=service.reserve;forwardRefueling=service.added>0;}
  if(!grounded)fuel-=dt*(.78+(((aboard&&!fireMission)||hoist||waterLoaded||carried)?.24:0)+(industrial?handlingLoad*.32:0))*fuelBurnScale;if(industrial&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg('Dispatch: fuel reserve low. Consider skipping the optional pump.')}if(whiteout&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg(missionStage===3?'Fuel reserve is low. Stand down and return to base, or continue at your own risk.':'Fuel reserve is low. Keep a direct route to the next safe landing.')}if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
  craft.position.set(x,y,z);
+ if(thermalTarget){
+  const searching=nightSearch?midnight.phase==='search'&&!located&&!aboard:rescue.phase==='search';
+  let visible=false;
+  if(thermalActive&&searching&&!grounded){
+   const p=nightSearch?target:rescuePatient(rescue),alt=y-gy,range=Math.hypot(x-p.x,z-p.z,alt);
+   if(alt>=3&&range<=150){visible=true;for(let n=1;n<20;n++){const t=n/20,px=x+(p.x-x)*t,pz=z+(p.z-z)*t;if(height(px,pz)>y+(gy+1-y)*t){visible=false;break;}}}
+   thermalTarget.position.set(p.x,gy,p.z);
+  }
+  thermalTarget.visible=visible;
+ }
  if(rescueMission&&rescue.phase==='search'&&!grounded){
   const p=rescuePatient(rescue);let illuminated=false;
   if(nightRescueMission){
@@ -947,11 +962,11 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  }
  if(visualSignal&&nightSearch){
   const active=midnight.phase==='search'&&!located&&!aboard&&!grounded,range=Math.hypot(x-target.x,z-target.z),pulse=(clock+stopIndex*1.7)%4;
-  visualSignal.visible=active&&range<=150&&(pulse<.24||(pulse>.55&&pulse<.79));
+  visualSignal.visible=!thermalActive&&active&&range<=150&&(pulse<.24||(pulse>.55&&pulse<.79));
   visualSignal.position.set(target.x,gy+1.8,target.z);visualSignal.userData.core.material.color.set(0xff7040);visualSignal.userData.glow.material.color.set(0xff7040);visualSignal.userData.glow.scale.set(6,6,1);
  }else if(visualSignal){
   const p=rescuePatient(rescue),active=rescue.phase==='search'&&!grounded;
-  if(active){const cue=nightRescue.cueState(p.cue,clock+rescue.delivered*3),range=Math.hypot(x-p.x,z-p.z);visualSignal.visible=cue.visible&&range<=145;visualSignal.position.set(p.x,gy+cue.height,p.z);const color=p.cue==='flare'?0xff6540:0xf8faff;visualSignal.userData.core.material.color.set(color);visualSignal.userData.glow.material.color.set(color);}
+  if(active){const cue=nightRescue.cueState(p.cue,clock+rescue.delivered*3),range=Math.hypot(x-p.x,z-p.z);visualSignal.visible=!thermalActive&&cue.visible&&range<=145;visualSignal.position.set(p.x,gy+cue.height,p.z);const color=p.cue==='flare'?0xff6540:0xf8faff;visualSignal.userData.core.material.color.set(color);visualSignal.userData.glow.material.color.set(color);}
   else visualSignal.visible=false;
  }
  if(nightSearch&&midnight.phase==='search'&&!located&&!aboard){const range=Math.hypot(target.x-x,target.z-z),bearing=(Math.atan2(target.x-x,-(target.z-z))*180/Math.PI+360)%360,windBearing=(Math.atan2(Math.cos(windAngle),-Math.sin(windAngle))*180/Math.PI+360)%360;let shadow=false;for(let n=1;n<6;n++){const t=n/6,px=x+(target.x-x)*t,pz=z+(target.z-z)*t,lineY=y+(gy+1-y)*t;if(height(px,pz)>lineY+1){shadow=true;break}}signalReading=radioReading({time:clock,range,bearing,windBearing,windStrength:Math.min(1,Math.abs(gust)/1.8),weather,seed:id*131+stopIndex*53+(variation.index||0)*17,quality:Math.min(1,(variation.signalQuality??1)*aircraftFlightProfile(s.craft).receiver*(shadow?.52:1)),support:hq.radioSupport});if(signalReadout){signalReadout.hidden=false;signalReadout.textContent=signalReading.active?'PING '+signalReading.strength+' '+signalReading.heading:shadow?'SIG SHADOW':'SIG LISTENING'}}else if(nightSearch&&signalReadout){signalReadout.hidden=aboard;signalReadout.textContent=aboard?'':'SIGNAL LOCKED'}
