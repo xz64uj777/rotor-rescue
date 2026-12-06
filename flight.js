@@ -1,3 +1,4 @@
+import {buildFalcon} from './falcon-airframe.mjs?v=rotor69';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
 import {midnightHospital,midnightState,midnightPickup,midnightDepart,midnightLanding} from './midnight-rescue.mjs?v=rotor64';
 import {maydayRescue,maydayTotal,maydayChoices,maydaySelect,cliffGroupRescue,cliffGroupSites,cliffGroupTotal,cliffChoices,cliffSelect,floodRescue,floodPatients,floodCapacity,floodProfile,floodNextCritical,floodDestinationLabel,floodTotal,floodRemaining,floodSiteIndex,floodBounds,floodLevel,floodTerrain,floodWet,floodSurface,roofAt,boatStops,maydayPose} from './middle-rescues.mjs?v=rotor66';
@@ -426,7 +427,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  else if(s.craft===3){box(ivory,0,.05,.2,2.55,2.15,6.8,craft);ell(ivory,0,.05,-3.25,1.27,1.08,1.18,craft);ell(glass,0,.23,-3.56,1.13,.78,.96,craft);box(orange,0,-.55,.2,2.62,.55,6.65,craft);box(orange,0,.8,3.1,2.3,1.6,2,craft);box(ivory,0,.8,-2.45,1.9,1.05,1.5,craft);for(let bx of [-1.29,1.29])for(let bz=-2;bz<=2;bz+=1.2)box(glass,bx,.37,bz,.06,.55,.7,craft)}
  else if(s.craft===2){box(ivory,0,.05,.2,2.45,1.8,3.7,craft);ell(glass,0,.15,-1.42,1.23,.85,1.05,craft);box(orange,0,-.57,.1,2.5,.5,3.8,craft);for(let bx of [-1.25,1.25]){box(glass,bx,.34,.4,.07,.58,1.55,craft);box(orange,bx,-.25,.95,.65,.64,1.1,craft)}for(let bx of [-.72,.72])ell(0x9c9d88,bx,.96,.48,.48,.51,1.13,craft)}
  else if(s.craft===1){ell(ivory,0,0,0,1.12,.72,1.62,craft);ell(glass,0,.12,-.72,1.0,.63,.94,craft);box(orange,0,-.34,.2,1.6,.36,2.2,craft)}
- else if((s.craft===5||s.craft===6)){} // Dedicated sculpted Raven model is built below.
+ else if(s.craft===0||s.craft===5||s.craft===6){} // Dedicated visual models are built below.
  else{ell(ivory,0,0,0,1.16,1,2,craft);ell(glass,0,.18,-.73,1.14,.89,1.4,craft);ell(orange,0,-.54,-.02,1.17,.56,1.92,craft);ell(orange,0,.8,.3,.69,.44,1.15,craft)}
  if(s.craft===4||(s.craft===5||s.craft===6)){}else if(s.craft>=2){for(let bx of [-1.05,1.05])for(let bz of (s.craft===3?[-2.5,2.5]:[-1.1,1.3])){tube(craft,[bx,-.5,bz],[bx*1.2,-1.02,bz],.11,black);let wheel=mesh(new T.CylinderGeometry(.34,.34,.25,12),black,bx*1.2,-1.03,bz,craft);wheel.rotation.z=Math.PI/2}}
  else for(let x of [-1,1]){tube(craft,[x*.8,-.56,-.8],[x*1.1,-1.35,-.8],.08,black);tube(craft,[x*.8,-.5,.85],[x*1.1,-1.35,.85],.08,black);tube(craft,[x*1.1,-1.35,-1.65],[x*1.1,-1.35,1.5],.09,black);tube(craft,[x*1.1,-1.35,-1.65],[x*1.1,-1.1,-1.9],.09,black)}
@@ -437,22 +438,22 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const fuselage=craft.children.filter(o=>o.isMesh).slice(0,s.craft===3?5:s.craft===2?3:s.craft===1?3:4);
  if(s.craft===3){fuselage.forEach(o=>o.visible=false);loftAirframe([[-4.3,.12,.15,.02],[-4, .75,.64,.02],[-3.4,1.19,1.02,.03],[-2.5,1.28,1.07,.04],[2.6,1.28,1.07,.04],[3.5,1.12,.93,.05],[3.9,.74,.68,.08],[4.15,.12,.15,.12]],ivory,craft);ell(glass,0,.27,-3.89,.89,.65,.49,craft);box(orange,0,-.54,.2,2.32,.32,6.7,craft);loftAirframe([[2.25,.65,.3,.78],[2.75,.83,.77,1.02],[3.35,.83,.77,1.02],[3.85,.48,.35,.82]],orange,craft);for(let side of [-1,1])for(let j=0;j<5;j++){box(glass,side*1.24,.36,-2+j*.92,.07,.47,.56,craftDetails)}}
  else if(s.craft===2){fuselage.forEach(o=>o.visible=false);loftAirframe([[-2.65,.08,.13,.1],[-2.35,.75,.62,.05],[-1.6,1.16,.88,.02],[-.7,1.29,.99,0],[1.4,1.24,.94,0],[2.2,.86,.68,.11],[2.65,.23,.26,.19]],ivory,craft);ell(glass,0,.23,-2.03,1.05,.72,.75,craft);ell(orange,0,-.62,.1,1.12,.36,2.04,craft)}
- else if(s.craft===0){fuselage.forEach(o=>o.visible=false);loftAirframe([[-2.55,.08,.08,.14],[-2.2,.7,.55,.07],[-1.45,1.07,.89,.04],[-.35,1.19,1,0],[1.2,.98,.78,.04],[1.9,.56,.5,.12],[2.25,.16,.2,.16]],ivory,craft);ell(glass,0,.19,-1.82,.99,.72,.81,craft);ell(orange,0,-.55,-.1,1.14,.49,1.96,craft);ell(orange,0,.86,.42,.69,.41,1.02,craft)}
  const rotors=[];function rotor(x,y,z,r){let group=new T.Group();craft.add(group);group.position.set(x,y,z);mesh(new T.CylinderGeometry(.21,.28,.19,12),0x8e9696,0,-.06,0,group);if(s.craft===3||s.craft===4||(s.craft===5||s.craft===6)){const count=s.craft===4?6:s.craft===6?5:s.craft===5?4:3;for(let a=0;a<count;a++){const blade=new T.Group();blade.rotation.y=a*Math.PI*2/count;group.add(blade);box(black,r/2,0,0,r,.055,.24,blade);box(0xe5cf83,r-.14,.032,0,.28,.025,.24,blade)}}else for(let a=0;a<2;a++){let b=box(black,0,0,0,r*2,.045,.15,group);b.rotation.y=a*Math.PI/2;for(let sign of [-1,1]){const tip=box(0xe5cf83,sign*(r-.18),.028,0,.34,.024,.16,group);tip.position.applyAxisAngle(new T.Vector3(0,1,0),a*Math.PI/2);tip.rotation.y=a*Math.PI/2}}rotors.push(group);const disc=new T.Mesh(new T.CircleGeometry(r,48),discMat);disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.035,z);craft.add(disc);rotorDiscs.push(disc)}
  const side=s.craft===3?1.3:s.craft===2?1.23:1.07,doorZ=s.craft===3?.15:s.craft===2?.4:.45;
- if(s.craft!==4&&(s.craft!==5&&s.craft!==6))for(let sign of [-1,1]){const bx=sign*side;box(0x34444a,bx,.08,doorZ,.045,.96,s.craft===3?1.5:1.05,craftDetails);
+ if(s.craft!==0&&s.craft!==4&&(s.craft!==5&&s.craft!==6))for(let sign of [-1,1]){const bx=sign*side;box(0x34444a,bx,.08,doorZ,.045,.96,s.craft===3?1.5:1.05,craftDetails);
   box(ivory,bx+sign*.026,-.23,doorZ,.055,.36,s.craft===3?1.41:.96,craftDetails);
   box(glass,bx+sign*.03,.29,doorZ,.056,.43,.78,craftDetails);
   box(0xa6aa9e,bx+sign*.07,-.15,doorZ+.3,.065,.055,.2,craftDetails);
   for(let j=0;j<3;j++)box(0x4b5551,bx+sign*.02,.59,.96+j*.14,.045,.1,.055,craftDetails);
   let nav=ell(sign<0?0xff3f32:0x39ff81,bx+sign*.12,-.12,.85,.095,.09,.12,craftDetails);nav.material=new T.MeshBasicMaterial({color:sign<0?0xff3f32:0x39ff81});
  }
- if(s.craft!==1&&(s.craft!==5&&s.craft!==6)){for(let sign of [-1,1]){let exhaust=mesh(new T.CylinderGeometry(.15,.18,.46,10),0x545650,sign*.52,.65,s.craft===3?2.25:1.25,craftDetails);exhaust.rotation.x=Math.PI/2;}}
- if((s.craft!==5&&s.craft!==6)){let antenna=box(0x3b4545,0,.85,s.craft===3?-1.1:1.25,.055,.58,.055,craftDetails);antenna.rotation.z=.16;}
+ if(s.craft!==0&&s.craft!==1&&(s.craft!==5&&s.craft!==6)){for(let sign of [-1,1]){let exhaust=mesh(new T.CylinderGeometry(.15,.18,.46,10),0x545650,sign*.52,.65,s.craft===3?2.25:1.25,craftDetails);exhaust.rotation.x=Math.PI/2;}}
+ if(s.craft!==0&&(s.craft!==5&&s.craft!==6)){let antenna=box(0x3b4545,0,.85,s.craft===3?-1.1:1.25,.055,.58,.055,craftDetails);antenna.rotation.z=.16;}
  const strobe=ell(0xffdfc9,0,(s.craft===5||s.craft===6)?2.05:1.16,(s.craft===5||s.craft===6)?4.93:s.craft===3?2.4:.7,.12,.07,.12,craftDetails);strobe.material=new T.MeshBasicMaterial({color:0xff4636});
  const searchlight=new T.SpotLight(0xfff0cc,0,90,.55,.55,1.3);searchlight.position.set(0,-.8,-.7);searchlight.target.position.set(0,-30,-5);craft.add(searchlight,searchlight.target);const lampHousing=ell(0x303a3e,0,-.92,-.9,.22,.22,.25,craft);const lampLens=ell(0xfff1bb,0,-1.08,-.93,.15,.07,.17,craft);lampLens.material=new T.MeshBasicMaterial({color:0xfff1bb});
  let ravenTailRotor=null;
- if((s.craft===5||s.craft===6)){ravenTailRotor=buildRaven(T,craft,craftDetails,{mesh,box,ell,tube,rotor});if(s.craft===6){craft.scale.set(1.05,1,1.08);}}
+ if(s.craft===0){ravenTailRotor=buildFalcon(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
+ else if((s.craft===5||s.craft===6)){ravenTailRotor=buildRaven(T,craft,craftDetails,{mesh,box,ell,tube,rotor});if(s.craft===6){craft.scale.set(1.05,1,1.08);}}
  else if(s.craft===3){
   for(const sign of [-1,1]){
    ell(orange,sign*1.08,.57,2.48,.44,.53,1.15,craft);
@@ -651,7 +652,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const recorder=createFlightRecorder();
  let recorderInput={pitch:0,roll:0,thrust:0},recorderTension=null,recorderSwing=null;
  function recorderSample(){return {t:clock,speed:Math.hypot(vx,vz)*2.2369362920544,alt:Math.max(0,(y-supportSurface(x,z)-1.36)/.3048),vertical:vy*60/.3048,fuel:Math.max(0,100*fuel/fuelCapacity),tension:recorderTension,swing:recorderSwing,cable:truckMission&&aboard?slingLength/.3048:truckMission&&emptyLength>.001?emptyLength/.3048:null,...recorderInput,hover:precisionHover,fault:activeFault};}
- function incident(){return {build:'Rotor 58',difficulty:s.difficulty,aircraft:air[0],cargo:aboard&&truckMission?loadKg+' kg suspended':aboard?'Aboard':'None',samples:recorder.capture(recorderSample())};}
+ function incident(){return {build:'Rotor 69',difficulty:s.difficulty,aircraft:air[0],cargo:aboard&&truckMission?loadKg+' kg suspended':aboard?'Aboard':'None',samples:recorder.capture(recorderSample())};}
  const careerStart=events.handoff?.airborneSeconds||0;
  function careerReport(outcome,emergency=null){return {mission:id,seconds:Math.max(0,airborneSeconds-careerStart),landingSpeed,sinkRate,outcome,emergency};}
  function finish(ok,reason,bonus=0,emergency=null){

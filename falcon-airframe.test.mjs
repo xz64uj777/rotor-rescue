@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {falconSections,falconPoint,falconSurface} from './falcon-airframe.mjs';
+const mesh=falconSurface(falconSections,-2.55,2.25,0,Math.PI*2,0,true);
+assert(mesh.positions.every(Number.isFinite));
+assert(mesh.indices.every(i=>Number.isInteger(i)&&i>=0&&i<mesh.positions.length/3));
+assert.equal(mesh.indices.length%3,0);
+assert.equal(falconPoint(falconSections,-.45,0)[0],1.19);
+const a=falconPoint(falconSections,-1.4,.6),b=falconPoint(falconSections,-1.4,.6,.04);
+assert(Math.hypot(a[0]-b[0],a[1]-b[1])>.039);
+console.log('Falcon geometry checks passed');
