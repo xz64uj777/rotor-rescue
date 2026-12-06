@@ -1,7 +1,7 @@
 // Static previews from the exact same mesh builders as flight. One temporary renderer,
 // no animation loop, no permanent extra WebGL context. Old art remains as a fallback.
 import * as T from './assets/three.js';
-import {fleetAirframe,fleetRotor,falconSkids} from './fleet-models.mjs?v=rotor78';
+import {fleetAirframe,fleetRotor,falconSkids} from './fleet-models.mjs?v=rotor82';
 const cache=new Map();
 let scheduled=false,unavailable=false;
 function release(root){

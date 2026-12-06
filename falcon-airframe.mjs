@@ -1,10 +1,10 @@
 // Falcon H1: visual-only airframe. Coordinates retain the original flight origin,
 // skid clearance, rotor radius, cockpit camera and centreline hoist mount.
 export const falconSections=[
- [-2.55,.045,.06,.12],[-2.35,.52,.49,.10],[-2.05,.85,.72,.08],
- [-1.65,1.04,.86,.04],[-1.15,1.14,.98,.02],[-.45,1.19,1,0],
- [.35,1.17,.94,.02],[1.05,1.01,.79,.04],[1.65,.73,.59,.08],
- [2.05,.42,.36,.15],[2.25,.12,.13,.18]
+ [-2.55,.045,.055,-.29],[-2.35,.40,.25,-.22],[-2.05,.62,.44,-.16],
+ [-1.65,.76,.66,-.08],[-1.15,.84,.87,.02],[-.45,.86,.94,.02],
+ [.35,.85,.91,.01],[1.05,.79,.77,.02],[1.65,.58,.53,.08],
+ [2.05,.34,.32,.15],[2.25,.12,.13,.18]
 ];
 const tau=Math.PI*2;
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -13,8 +13,11 @@ export function falconPoint(sections,z,theta,offset=0){
  z=Math.max(first[0],Math.min(last[0],z));
  let i=1;while(i<sections.length-1&&sections[i][0]<z)i++;
  const a=sections[i-1],b=sections[i],t=(z-a[0])/(b[0]-a[0]);
- return [(lerp(a[1],b[1],t)+offset)*Math.cos(theta),
- lerp(a[3],b[3],t)+(lerp(a[2],b[2],t)+offset)*Math.sin(theta),z];
+ // Slightly squared cabin cross-section, with a narrower roof and rounder nose.
+ const c=Math.cos(theta),q=Math.sin(theta),p=sections===falconSections?.82:1;
+ const roof=sections===falconSections?1-.13*Math.max(0,q):1;
+ return [(lerp(a[1],b[1],t)+offset)*Math.sign(c)*Math.pow(Math.abs(c),p)*roof,
+ lerp(a[3],b[3],t)+(lerp(a[2],b[2],t)+offset)*Math.sign(q)*Math.pow(Math.abs(q),p),z];
 }
 // Align patch rows with the fuselage stations to avoid floating glass and seams.
 export function falconSurface(sections,z0,z1,a0,a1,offset=0,closed=false){
@@ -45,36 +48,37 @@ export function buildFalcon(T,craft,details,{box,ell,tube,mesh,rotor}){
  const S=falconSections;
  surface(S,-2.55,2.25,0,tau,0,skin,true);
  surface(S,-2.35,2.13,Math.PI+.23,tau-.23,.028,stripe);
- // Four fitted windshield panels, divided by painted frames.
- for(const [a,b] of [[.16,.77],[.84,1.51],[1.63,2.30],[2.37,2.98]]){
-  surface(S,-2.33,-.94,a,b,.027,seal);
-  surface(S,-2.29,-.99,a+.032,b-.032,.044,window);
+ // H125-inspired two sloping windshields: the painted roof remains solid.
+ for(const [a,b] of [[.36,1.53],[1.61,2.78]]){
+  surface(S,-2.30,-1.17,a,b,.022,seal);
+  surface(S,-2.25,-1.23,a+.045,b-.045,.037,window);
  }
- // Separate pilot and passenger glazing, recessed-looking door seals and handles.
+ // Doors have separate upper windows and a small lower pilot visibility pane.
  for(const sign of [-1,1]){
   const angle=(a,b)=>sign>0?[a,b]:[Math.PI-b,Math.PI-a];
-  for(const [z0,z1] of [[-.82,-.08],[.08,.92]]){
-   const [a,b]=angle(.04,.57);surface(S,z0,z1,a,b,.027,seal);
-   const [c,d]=angle(.075,.535);surface(S,z0+.045,z1-.045,c,d,.043,window);
+  for(const [z0,z1,low,high] of [[-1.14,-.39,.11,.76],[-.25,.84,.10,.69],[-1.46,-.54,-.63,-.22]]){
+   const [a,b]=angle(low,high);surface(S,z0,z1,a,b,.022,seal);
+   const [c,d]=angle(low+.035,high-.035);surface(S,z0+.045,z1-.045,c,d,.036,window);
   }
-  const [a,b]=angle(-.40,-.375);surface(S,-.87,1.0,a,b,.029,seal);
-  for(const zz of [-.87,1.0]){
-   const [c,d]=angle(-.40,.60);surface(S,zz,zz+.025,c,d,.030,seal);
+  for(const [z0,z1] of [[-1.19,-.34],[-.32,.94]]){
+   const [a,b]=angle(-.70,-.68);surface(S,z0,z1,a,b,.024,seal);
+   for(const zz of [z0,z1]){const [c,d]=angle(-.68,.78);surface(S,zz,zz+.018,c,d,.024,seal);}
   }
-  const p=falconPoint(S,.74,sign>0?-.22:Math.PI+.22,.055);
-  box(metal,p[0],p[1],p[2],.065,.065,.24,details);
-  const lamp=ell(sign<0?0xff3435:0x33ff83,sign*1.12,-.32,.84,.09,.09,.12,craft);
+  const p=falconPoint(S,.65,sign>0?-.12:Math.PI+.12,.045);
+  box(metal,p[0],p[1],p[2],.055,.045,.19,details);
+  const lamp=ell(sign<0?0xff3435:0x33ff83,sign*.82,-.29,.84,.07,.07,.10,craft);
   lamp.material=new T.MeshBasicMaterial({color:sign<0?0xff3435:0x33ff83});
  }
- // Low-profile engine fairing and screened intake. Rotor centre stays unchanged.
- ell(orange,0,.86,.28,.66,.39,1.14,craft);
- ell(dark,0,.99,-.48,.42,.19,.22,craft);
- for(const sign of [-1,1]){
-  const exhaust=mesh(new T.CylinderGeometry(.12,.16,.35,12),metal,sign*.48,.91,1.12,details);exhaust.rotation.x=Math.PI/2;
-  ell(dark,sign*.48,.91,1.31,.115,.115,.035,details);
-  for(let j=0;j<4;j++)box(dark,sign*.56,1.0,.03+j*.14,.035,.12,.06,details);
+ // Single Arriel-style engine cowling and one rear-facing exhaust.
+ const cowling=[[-.56,.11,.08,.88],[-.35,.34,.22,.98],[.16,.47,.27,1.00],[.78,.43,.25,1.00],[1.27,.32,.20,.95],[1.55,.19,.13,.90]];
+ surface(cowling,-.56,1.55,0,tau,0,stripe,true);
+ for(const sign of [-1,1])for(let j=0;j<4;j++){
+  const z=.07+j*.12,p=falconPoint(cowling,z,sign>0?.30:Math.PI-.30,.016);
+  box(dark,p[0],p[1],p[2],.026,.11,.045,details);
  }
- const tail=[[1.40,.42,.37,.22],[2.05,.38,.33,.23],[2.7,.29,.26,.30],[3.6,.22,.22,.40],[4.5,.16,.19,.49],[5.1,.11,.15,.56]];
+ const exhaust=mesh(new T.CylinderGeometry(.17,.20,.34,16),metal,0,1.02,1.49,details);exhaust.rotation.x=Math.PI/2;
+ ell(dark,0,1.02,1.67,.158,.158,.028,details);
+ const tail=[[1.40,.39,.32,.22],[2.05,.30,.27,.23],[2.7,.25,.22,.28],[3.6,.19,.18,.37],[4.5,.14,.15,.46],[5.1,.10,.13,.56]];
  surface(tail,1.4,5.1,0,tau,0,stripe,true);
  // Tapered vertical fin and narrow horizontal stabilizer.
  const fin=[[4.08,.035,.12,.65],[4.45,.078,.50,.95],[4.83,.075,.74,1.08],[5.14,.045,.66,1.03],[5.27,.025,.24,.78]];

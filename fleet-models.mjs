@@ -1,12 +1,12 @@
 // Shared flight and hangar model geometry. No aircraft handling or mission logic.
-import {buildFalcon} from './falcon-airframe.mjs?v=rotor69';
+import {buildFalcon} from './falcon-airframe.mjs?v=rotor82';
 import {buildAtlas} from './atlas-airframe.mjs?v=rotor73';
 import {buildChinook,buildSkycrane} from './heavy-airframes.mjs?v=rotor74';
 import {buildRaven} from './raven-airframe.mjs?v=rotor76';
 export function fleetRotor(T,craft,id,{mesh,box,tube},x,y,z,r){
   const black=0x363c3a;
   const group=new T.Group();craft.add(group);group.position.set(x,y,z);
-  const count=id===4?6:id===6?5:id===3?3:4,hubMetal=0x899194;
+  const count=id===4?6:id===6?5:id===3||id===0?3:4,hubMetal=0x899194;
   mesh(new T.CylinderGeometry(.20,.28,.18,16),hubMetal,0,-.065,0,group);
   mesh(new T.CylinderGeometry(.12,.16,.13,12),0x4b5355,0,-.19,0,group);
   const chord=id===3||id===4?.24:id===5||id===6?.20:.15;
