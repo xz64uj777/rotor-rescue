@@ -6,7 +6,7 @@ export const headquartersSpecs={
  communications:{name:'Communications tower',cost:1100,step:850,description:'Narrow last-known search zones and improve intermittent radio bearings without revealing exact survivor locations.',x:-83,z:32},
  operations:{name:'Operations center',cost:1400,step:1100,description:'Unlock specialist rescue contracts with tougher conditions and extra rewards.',x:-83,z:-32}
 };
-export const rescueMissions=[0,2,4,6,8,12,13,14];
+export const rescueMissions=[0,2,4,6,7,8,12,13,14];
 export function migrateHeadquarters(raw){
  return Object.fromEntries(Object.keys(headquartersSpecs).map(key=>{
   const v=Number(raw?.[key]);return [key,Number.isFinite(v)?Math.max(0,Math.min(3,Math.floor(v))):0];
