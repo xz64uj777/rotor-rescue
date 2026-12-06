@@ -34,7 +34,7 @@ import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
-import {buildRaven} from './raven-airframe.mjs?v=rotor75';
+import {buildRaven} from './raven-airframe.mjs?v=rotor76';
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving,precision=false,softCruise=false){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
@@ -442,7 +442,30 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const discMat=new T.MeshBasicMaterial({color:0xaab6b8,transparent:true,opacity:.11,side:T.DoubleSide,depthWrite:false});
  // Sculpted procedural airframes: continuous lofted cross sections rather than rectangular body shells.
  // Atlas no longer uses the shared loft.
- const rotors=[];function rotor(x,y,z,r){let group=new T.Group();craft.add(group);group.position.set(x,y,z);mesh(new T.CylinderGeometry(.21,.28,.19,12),0x8e9696,0,-.06,0,group);if(s.craft===3||s.craft===4||(s.craft===5||s.craft===6)){const count=s.craft===4?6:s.craft===6?5:s.craft===5?4:3;for(let a=0;a<count;a++){const blade=new T.Group();blade.rotation.y=a*Math.PI*2/count;group.add(blade);box(black,r/2,0,0,r,.055,.24,blade);box(0xe5cf83,r-.14,.032,0,.28,.025,.24,blade)}}else for(let a=0;a<2;a++){let b=box(black,0,0,0,r*2,.045,.15,group);b.rotation.y=a*Math.PI/2;for(let sign of [-1,1]){const tip=box(0xe5cf83,sign*(r-.18),.028,0,.34,.024,.16,group);tip.position.applyAxisAngle(new T.Vector3(0,1,0),a*Math.PI/2);tip.rotation.y=a*Math.PI/2}}rotors.push(group);const disc=new T.Mesh(new T.CircleGeometry(r,48),discMat);disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.035,z);craft.add(disc);rotorDiscs.push(disc)}
+ const rotors=[];function rotor(x,y,z,r){
+  const group=new T.Group();craft.add(group);group.position.set(x,y,z);
+  const count=s.craft===4?6:s.craft===6?5:s.craft===3?3:4,hubMetal=0x899194;
+  mesh(new T.CylinderGeometry(.20,.28,.18,16),hubMetal,0,-.065,0,group);
+  mesh(new T.CylinderGeometry(.12,.16,.13,12),0x4b5355,0,-.19,0,group);
+  const chord=s.craft===3||s.craft===4?.24:s.craft===5||s.craft===6?.20:.15;
+  for(let j=0;j<count;j++){
+   const blade=new T.Group();blade.rotation.y=j*Math.PI*2/count;group.add(blade);
+   const root=Math.min(.30,r*.13),tip=r,half=chord/2;
+   const outline=[[root,-half*.55],[r*.22,-half],[r*.82,-half],[tip,-half*.47],[tip,half*.47],[r*.82,half],[r*.22,half],[root,half*.55]];
+   const pos=[],idx=[],thick=.022;
+   for(const top of [false,true])for(const [xx,zz] of outline)pos.push(xx,(top?1:-1)*thick,zz);
+   const n=outline.length;
+   for(let k=1;k<n-1;k++)idx.push(0,k+1,k,n,n+k,n+k+1);
+   for(let k=0;k<n;k++){const l=(k+1)%n;idx.push(k,l,n+k,l,n+l,n+k);}
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+   mesh(geo,black,0,0,0,blade);
+   box(0xe5cf83,r-.16,.024,0,.24,.009,chord*.88,blade);
+   box(hubMetal,root*.66,-.035,0,root*.85,.10,chord*.74,blade);
+   tube(blade,[.08,-.15,.055],[root+.07,-.04,.07],.024,hubMetal);
+  }
+  rotors.push(group);const disc=new T.Mesh(new T.CircleGeometry(r,48),discMat);
+  disc.rotation.x=-Math.PI/2;disc.position.set(x,y+.035,z);craft.add(disc);rotorDiscs.push(disc);
+ }
  const side=s.craft===3?1.3:s.craft===2?1.23:1.07,doorZ=s.craft===3?.15:s.craft===2?.4:.45;
  if(s.craft!==0&&s.craft!==1&&s.craft!==2&&s.craft!==3&&s.craft!==4&&(s.craft!==5&&s.craft!==6))for(let sign of [-1,1]){const bx=sign*side;box(0x34444a,bx,.08,doorZ,.045,.96,s.craft===3?1.5:1.05,craftDetails);
   box(ivory,bx+sign*.026,-.23,doorZ,.055,.36,s.craft===3?1.41:.96,craftDetails);
