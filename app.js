@@ -7,7 +7,7 @@ import {dispatchUtterance} from './dispatch-radio.js?v=rotor51e';
 import {difficulties} from './contracts.js';
 import {contractSettlement,airliftDebrief} from './airlift-missions.mjs';
 import {showSpeaker} from './speaker.js';
-import {fly} from './flight.js?v=rotor61';
+import {fly} from './flight.js?v=rotor62';
 import {weatherPlan} from './flight-systems.mjs?v=rotor51';
 import {upgradeSpecs,migrateUpgrades,aircraftPerformance,buyUpgrade} from './aircraft-upgrades.mjs?v=rotor56';
 import {missionVariation} from './mission-variations.mjs?v=rotor56';
