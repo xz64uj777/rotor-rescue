@@ -7,8 +7,8 @@ export function weatherPlan(id,weather,difficulty){
  return {weather,bearing:Math.round(bearing),change,visibility:weather==='Fog'?'Low':weather==='Storm'?'Reduced':'Good',strength,from:60,to:150};
 }
 export function forecastFactor(plan,t){return 1+(plan.change-1)*Math.max(0,Math.min(1,(t-plan.from)/(plan.to-plan.from)))}
-export function faultPlan(difficulty,random=Math.random){
- const probability=difficulty==='Simulation'?.55:difficulty==='Advanced'?.28:0;
+export function faultPlan(difficulty,random=Math.random,risk=1){
+ const probability=Math.min(.9,(difficulty==='Simulation'?.55:difficulty==='Advanced'?.28:0)*Math.max(1,Number.isFinite(risk)?risk:1));
  if(probability===0||random()>=probability)return null;
  const type=random()<.5?'power':'hydraulics';
  return {type,at:75+random()*100};
