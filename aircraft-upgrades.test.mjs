@@ -4,7 +4,7 @@ import { aircraftFlightProfile, aircraftPerformance, migrateUpgrades, buyUpgrade
 
 test('upgrade migration preserves six aircraft entries including Raven', () => {
   const migrated = migrateUpgrades({ 4: { fuel: 2 }, 5: { fuel: 1, cable: 3, winch: 2 } }, 0);
-  assert.equal(Object.keys(migrated).length, 6);
+  assert.equal(Object.keys(migrated).length, 7);
   assert.deepEqual(migrated[5], { fuel: 1, cable: 3, winch: 2 });
 });
 

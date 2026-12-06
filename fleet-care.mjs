@@ -2,7 +2,7 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const num=(v,d=0)=>Number.isFinite(v)?v:d;
 export function migrateFleetCare(raw){
- return Object.fromEntries(Array.from({length:6},(_,i)=>{
+ return Object.fromEntries(Array.from({length:7},(_,i)=>{
   const p=raw?.[i]||{},j=p.recovery;
   const recovery=j&&Number.isInteger(j.mission)&&j.mission>=0&&j.mission<15&&[j.x,j.z].every(Number.isFinite)?{mission:j.mission,x:clamp(j.x,-1520,1520),z:clamp(j.z,-1520,1520),people:clamp(Math.floor(num(j.people,1)),1,9),fault:j.fault==='hydraulics'?'hydraulics':'power'}:null;
   return [i,{condition:clamp(num(p.condition,100),40,100),seconds:Math.max(0,num(p.seconds)),sorties:Math.max(0,Math.floor(num(p.sorties))),services:Math.max(0,Math.floor(num(p.services))),recoveries:Math.max(0,Math.floor(num(p.recoveries))),recovery}];
@@ -45,6 +45,6 @@ export function recoveryAircraft(care,owned,current,stranded,capacities,people){
  const f=migrateFleetCare(care),mass=85*clamp(num(people,1),1,9);
  const eligible=i=>Number.isInteger(i)&&i!==stranded&&owned.includes(i)&&!f[i]?.recovery&&capacities[i]>=mass;
  const index=eligible(current)?current:owned.find(eligible);
- const reserve=[5,1,2,3,0,4].find(i=>i!==stranded&&capacities[i]>=mass);
+ const reserve=[5,6,1,2,3,0,4].find(i=>i!==stranded&&capacities[i]>=mass);
  return index!==undefined?{index,loaner:false,mass}:{index:reserve??(stranded===5?1:5),loaner:true,mass};
 }
