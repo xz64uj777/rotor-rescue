@@ -66,6 +66,10 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  vz=nextVz+(worldZ-nextVz)*brakingBlend;
  return {vx,vz,heading,roll,pitch,brakingBlend,turnRate:dt>0?turn/dt:0,command:{x:lateral*ch-longitudinal*sh,z:-lateral*sh-longitudinal*ch,strength:Math.min(1,Math.hypot(lateral,longitudinal)),precision}};
 }
+function loadTension(q,l,ax=0,az=0,ay=0){l=Math.max(.8,l);const down=Math.sqrt(Math.max(.1*l*l,l*l-q.x*q.x-q.z*q.z)),radial=(q.x*q.vx+q.z*q.vz)/down;return Math.max(0,((9.81+ay)*down-ax*q.x-az*q.z)/l+(q.vx*q.vx+q.vz*q.vz+radial*radial)/l)/9.81;}
+function loadedSling(q,l,dt,dx,dz,damping=1,limit=.85,ay=0){if(dt<=0)return {...q};l=Math.max(.8,l);const cap=l*Math.min(.88,limit),n=Math.ceil(dt/.012),h=dt/n,ax=dx/dt,az=dz/dt;let {x,z,vx,vz}=q;for(let i=0;i<n;i++){const r0=Math.hypot(x,z);if(r0>cap){x*=cap/r0;z*=cap/r0;}const pull=loadTension({x,z,vx,vz},l,ax,az,ay)*9.81/l,drag=Math.exp(-damping*.24*h);vx=(vx+(-ax-pull*x)*h)*drag;vz=(vz+(-az-pull*z)*h)*drag;x+=vx*h;z+=vz*h;const r=Math.hypot(x,z);if(r>cap){x*=cap/r;z*=cap/r;const outward=Math.max(0,(vx*x+vz*z)/cap);vx-=outward*x/cap;vz-=outward*z/cap;}}return {x,z,vx,vz};}
+function rigRating(mass,capacity){return Math.max(1,capacity*.30,mass*1.4);}
+function loadReaction(q,l,mass,capacity,hover=false){const gain=Math.min(.65,Math.max(0,mass/Math.max(1,capacity))*.8)*(hover?.45:1);const force=Math.min(3,loadTension(q,l))*9.81*gain/Math.max(.8,l);return {x:Math.max(-3,Math.min(3,q.x*force)),z:Math.max(-3,Math.min(3,q.z*force))};}
 export async function fly(id,level,air,s,events,forceClassic=false,missionOptions={}){
  const practice=events.practice===true,recoveryMission=id===15&&!!missionOptions.recoveryJob,recoveryPoint=recoveryMission?recoverySite(missionOptions.recoveryJob,level[3]):null;
  const industrial=id===9,gridMission=id===11,roofMission=id===3||gridMission,offshore=id===10,cableMission=id===14,nightSearch=id===2,whiteout=id===8,routeChoice=missionOptions.route==='valley'?'valley':'ridge',variation=missionOptions.variation||defaultVariation(id,1),nightRescueMission=id===13,cliffMission=id===4,floodMission=id===7,maydayMission=id===6,rescueMission=id===12||nightRescueMission||cliffMission||floodMission||maydayMission;
@@ -830,7 +834,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   cargoRelative.textContent=Math.abs(vertical)<.15?'At target height':(vertical>0?'Above target ':'Below target ')+ft(Math.abs(vertical))+' ft';
   cargoForecast.hidden=!(aboard&&slingLifted&&!loadSupported);
   if(!cargoForecast.hidden){
-   const predicted=forecastCargo({anchor,velocity:{x:vx,z:vz},swing:{x:slingX,z:slingZ,vx:swingVx,vz:swingVz},length:slingLength,damping:industrial?difficulty.damping:offshore?1:1.15,limit:industrial?.7:offshore?.65:.55},stepSling);
+   const predicted=forecastCargo({anchor,velocity:{x:vx,z:vz},swing:{x:slingX,z:slingZ,vx:swingVx,vz:swingVz},length:slingLength,damping:difficulty.damping,limit:.85},loadedSling);
    const estimate=relativeOffset(predicted,d,craft.rotation.y);
    cargoForecast.textContent='1s est. '+ft(estimate.range)+' ft '+estimate.direction;
    if(offset.range<=35&&estimate.range<=35){predictionRing.position.set(predicted.x,supportSurface(predicted.x,predicted.z)+.13,predicted.z);predictionRing.visible=true;}
@@ -894,6 +898,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;
   const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,loadFraction,motion.command);
   vx=limited.vx;vz=limited.vz;vy=limited.vy;
+  if(!loadSupported&&loadClearance>.1){const pull=loadReaction({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,loadKg,air[2],precisionHover);vx+=pull.x*dt;vz+=pull.z*dt;}
  }
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
  if(suspendedCargo){
@@ -1006,7 +1011,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
  cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=supportSurface(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ),equipment.reelRate);cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
  if(slingLifted && dt>0){
-  const next=stepSling({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,dt,vx-previousVx,vz-previousVz,industrial?difficulty.damping:offshore?1:1.15,industrial?.7:offshore?.65:.55);slingX=next.x;slingZ=next.z;swingVx=next.vx;swingVz=next.vz;
+  const next=loadedSling({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,dt,vx-previousVx,vz-previousVz,difficulty.damping,.85,(vy-previousVy)/Math.max(.016,dt));slingX=next.x;slingZ=next.z;swingVx=next.vx;swingVz=next.vz;
  }
  const lx=anchor.x+slingX,lz=anchor.z+slingZ,vertical=Math.sqrt(Math.max(0,slingLength*slingLength-slingX*slingX-slingZ*slingZ)),ly=anchor.y-vertical-harnessHeight;
  const loadFloor=supportSurface(lx,lz);
@@ -1015,7 +1020,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  clearanceText.textContent=(loadSupported?'Load supported · ':'Clearance ')+Math.round(loadClearance/.3048)+' ft';
  if(ly>loadFloor+.35)slingLifted=true;
  const suspended=slingLifted&&ly>loadFloor+.1;
- const stress=slingStress(loadKg,slingRating(loadKg,air[2])*equipment.cableMultiplier,Math.hypot(slingX,slingZ),slingLength,Math.hypot(swingVx,swingVz),Math.hypot(vx-previousVx,vz-previousVz)/Math.max(.016,dt),(vy-previousVy)/Math.max(.016,dt),suspended);
+ const swingState={x:slingX,z:slingZ,vx:swingVx,vz:swingVz},stress={lift:suspended?100*loadKg*loadTension(swingState,slingLength,(vx-previousVx)/Math.max(.016,dt),(vz-previousVz)/Math.max(.016,dt),(vy-previousVy)/Math.max(.016,dt))/(rigRating(loadKg,air[2])*equipment.cableMultiplier):0,angle:Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(.8,slingLength)))*180/Math.PI};
  recorderTension=suspended?stress.lift:0;recorderSwing=stress.angle;
  const overload=overloadStep(overloadSeconds,stress.lift,dt,suspended);overloadSeconds=overload.seconds;
  stressSmooth+=(stress.lift-stressSmooth)*(1-Math.exp(-dt*6));const shown=Math.round(Math.max(stressSmooth,stress.lift));
@@ -1031,7 +1036,11 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   if(slingLifted&&(ly<loadFloor-.7||ly<loadFloor-.15&&Math.hypot(vx,vz)>2||blocks.some(b=>!b.roof&&Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'HVAC load struck an obstacle. Climb for clearance.');return;}
  }else if(industrial){const p=objective(),error=Math.hypot(lx-p.x,lz-p.z),swing=Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(1,slingLength)))*180/Math.PI;if(slingLifted)maxSwing=Math.max(maxSwing,swing);const near=error<=difficulty.placement,slow=Math.hypot(vx,vz)<1.6&&Math.hypot(swingVx,swingVz)<1.2&&Math.abs(vy)<1.3;const ready=near&&loadSupported;if(ready&&!releaseReady)msg('Dispatch: load supported. Clear to release.');releaseReady=ready;if(error<75&&!approachCalled){approachCalled=true;msg('Dispatch: delivery platform ahead. Reduce speed and lower gently.')}if(swing>22&&clock-lastSwingWarning>12){lastSwingWarning=clock;msg('Dispatch: easy on the controls. Load swing increasing.')}if(slingLifted&&((ly<loadFloor-.7&&!near)||(!near&&ly<loadFloor-.15&&Math.hypot(vx,vz)>2)||blocks.some(b=>Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'Sling load struck terrain or an obstacle. Climb for clearance.');return}}else if(slingLifted&&Math.hypot(x,z)>10&&((Math.hypot(lx-depot.x,lz-depot.z)>6*rules.tolerance&&ly<loadFloor-.15)||blocks.some(b=>Math.abs(lx-b.x)<4.5&&Math.abs(lz-b.z)<4.5&&ly<b.h))){finish(false,'Sling load struck an obstacle. Climb for clearance.');return}
  payload.position.set(lx,Math.max(loadFloor,ly),lz);if(industrial||roofMission||offshore)winch.textContent=releaseReady?'Release now':currentAirliftPhase().action;
- hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
+ hook.copy(payload.position);hook.y+=harnessHeight;
+ const tiltWeight=suspended?Math.min(1,loadClearance/Math.max(.5,harnessHeight)):0;
+ const tiltAxis=new T.Vector3(-slingX*tiltWeight,Math.max(.8,vertical),-slingZ*tiltWeight).normalize();
+ payload.quaternion.setFromUnitVectors(upAxis,tiltAxis);payload.position.copy(hook).addScaledVector(tiltAxis,-harnessHeight);
+ winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
  }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
  const lineOut=rope.visible;
  if(truckMission&&!recoveringAircraft)updateCargoGuidance(lineOut);
