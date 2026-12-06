@@ -62,7 +62,7 @@ export const floodRescue={
   if(eligible){
    const delivered=q.delivered+q.onboard,critical=q.criticalOnboard,quality=clamp(1-q.rough/10-Math.max(0,sinkRate-1.2)*.18,0,1);
    const medicalPay=q.medicalPay+Math.round((critical*(q.medevac?650:350)+(critical===2?350:0))*quality);
-   return {state:{...q,delivered,criticalDelivered:q.criticalDelivered+critical,onboard:0,criticalOnboard:0,rough:0,trips:q.trips+1,hospitalTrips:q.hospitalTrips+Number(!!atHospital),baseTrips:q.baseTrips+Number(!atHospital),medicalPay,phase:delivered===floodTotal?'return':'pickup',criticalTime:critical?(q.criticalTime??clock):q.criticalTime},transferred:true,complete:false};
+   return {state:{...q,delivered,criticalDelivered:q.criticalDelivered+critical,onboard:0,criticalOnboard:0,rough:0,trips:q.trips+1,hospitalTrips:q.hospitalTrips+Number(!!atHospital),baseTrips:q.baseTrips+Number(!atHospital),medicalPay,phase:delivered===floodTotal?'return':'pickup',criticalTime:critical?(q.criticalTime??clock):q.criticalTime},transferred:true,complete:delivered===floodTotal&&!!base};
   }
   return {state:q,transferred:false,complete:q.phase==='return'&&q.delivered===floodTotal&&base};
  },
