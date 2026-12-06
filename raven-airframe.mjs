@@ -16,8 +16,9 @@ export function ravenSurface(z,angle,offset=0){
  const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),.83);
  return [(w+offset)*shape(Math.cos(angle)),cy+(h+offset)*shape(Math.sin(angle)),z];
 }
-export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor}){
- const orange=0xe76019,cream=0xf1eee1,dark=0x252d31,metal=0x8b9293;
+export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='raven'){
+ const h145=variant==='h145';
+ const orange=h145?0xc82e32:0xe76019,cream=h145?0xf3f5f2:0xf1eee1,dark=0x252d31,metal=0x8b9293;
  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.13,side:T.DoubleSide});
  const glazing=new T.MeshStandardMaterial({color:0x203744,metalness:.38,roughness:.15,side:T.DoubleSide});
  const gasket=new T.MeshStandardMaterial({color:0x222b2e,roughness:.82,side:T.DoubleSide});
@@ -40,7 +41,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor}){
   const [x,y,z]=p;
   const nose=z<-.94-y*.83;
   const aftStripe=z>1.86-y*.73&&z<2.20-y*.73;
-  return nose||aftStripe||y>.73?orange:cream;
+  return h145?(y>.74||z<-.95-y*.62||z>1.65-y*.55&&z<2.12-y*.55?orange:cream):(nose||aftStripe||y>.73?orange:cream);
  });
  function panel(side,z0,z1,a0,a1,material,offset=.025){
   // Round the corners and follow the actual cabin surface.
@@ -143,13 +144,13 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor}){
  tube(details,[0,1.02,-1.47],[0,1.34,-1.74],.024,metal);
  tube(details,[0,-.78,-1.78],[0,-1.01,-2.02],.024,metal);
  tube(details,[.10,.78,3.41],[.10,1.18,3.56],.013,metal);
- // Compact SAR markings, painted on the door skin with a canvas texture.
+ // Distinct SAR / medical rescue liveries and aircraft identity.
  // Text is optional if the browser cannot supply a 2D drawing context.
  if(typeof document!=='undefined'){
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
   const ctx=canvas.getContext('2d');
   if(ctx){
-   ctx.clearRect(0,0,512,128);ctx.fillStyle='#283b43';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText('ROTOR RESCUE',256,53);ctx.font='bold 34px sans-serif';ctx.fillText('RAVEN  SAR-6',256,103);
+   ctx.clearRect(0,0,512,128);ctx.fillStyle='#283b43';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText('ROTOR RESCUE',256,53);ctx.font='bold 34px sans-serif';ctx.fillText(h145?'AIRBUS H145':'RAVEN  SAR-6',256,103);
    const texture=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
    const marking=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
    for(const side of [-1,1]){
@@ -161,9 +162,17 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor}){
    marking.addEventListener('dispose',()=>texture.dispose());
   }
  }
- // Retain original four-blade rotor size and simulated clearance.
+ // Retain original rotor size and simulated clearance. The flight renderer selects four or five blades by aircraft ID.
  tube(craft,[0,1.37,-.12],[0,1.70,-.12],.105,metal);
  rotor(0,1.73,-.12,4.35);
- ell(orange,0,1.83,-.12,.26,.09,.26,craft);
+ ell(orange,0,1.83,-.12,h145?.32:.26,h145?.12:.09,h145?.32:.26,craft);
+ if(h145){
+  // Bearingless five-blade head cover and medical-service markings on both cabin sides.
+  for(const side of [-1,1]){
+   const x=side*1.31;box(0xf6f6f1,x,-.37,.98,.033,.27,.27,details);
+   box(0xc82e32,x+side*.024,-.37,.98,.026,.19,.062,details);
+   box(0xc82e32,x+side*.024,-.37,.98,.026,.062,.19,details);
+  }
+ }
  return fan;
 }
