@@ -1,7 +1,7 @@
 // Falcon H1: visual-only airframe. Coordinates retain the original flight origin,
 // skid clearance, rotor radius, cockpit camera and centreline hoist mount.
 export const falconSections=[
- [-2.55,.045,.055,-.29],[-2.35,.40,.25,-.22],[-2.05,.62,.44,-.16],
+ [-2.55,.045,.055,-.34],[-2.35,.43,.22,-.27],[-2.05,.65,.43,-.19],
  [-1.65,.76,.66,-.08],[-1.15,.84,.87,.02],[-.45,.86,.94,.02],
  [.35,.85,.91,.01],[1.05,.79,.77,.02],[1.65,.58,.53,.08],
  [2.05,.34,.32,.15],[2.25,.12,.13,.18]
@@ -14,8 +14,8 @@ export function falconPoint(sections,z,theta,offset=0){
  let i=1;while(i<sections.length-1&&sections[i][0]<z)i++;
  const a=sections[i-1],b=sections[i],t=(z-a[0])/(b[0]-a[0]);
  // Slightly squared cabin cross-section, with a narrower roof and rounder nose.
- const c=Math.cos(theta),q=Math.sin(theta),p=sections===falconSections?.82:1;
- const roof=sections===falconSections?1-.13*Math.max(0,q):1;
+ const c=Math.cos(theta),q=Math.sin(theta),p=sections===falconSections?.82:(sections.profile??1);
+ const roof=1-(sections===falconSections?.13:(sections.roofTaper??0))*Math.max(0,q);
  return [(lerp(a[1],b[1],t)+offset)*Math.sign(c)*Math.pow(Math.abs(c),p)*roof,
  lerp(a[3],b[3],t)+(lerp(a[2],b[2],t)+offset)*Math.sign(q)*Math.pow(Math.abs(q),p),z];
 }
@@ -49,9 +49,9 @@ export function buildFalcon(T,craft,details,{box,ell,tube,mesh,rotor}){
  surface(S,-2.55,2.25,0,tau,0,skin,true);
  surface(S,-2.35,2.13,Math.PI+.23,tau-.23,.028,stripe);
  // H125-inspired two sloping windshields: the painted roof remains solid.
- for(const [a,b] of [[.36,1.53],[1.61,2.78]]){
-  surface(S,-2.30,-1.17,a,b,.022,seal);
-  surface(S,-2.25,-1.23,a+.045,b-.045,.037,window);
+ for(const [a,b] of [[.40,1.51],[1.63,2.74]]){
+  surface(S,-2.30,-1.31,a,b,.022,seal);
+  surface(S,-2.25,-1.37,a+.045,b-.045,.037,window);
  }
  // Doors have separate upper windows and a small lower pilot visibility pane.
  for(const sign of [-1,1]){

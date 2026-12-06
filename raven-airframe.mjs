@@ -1,13 +1,13 @@
 // Raven SAR-6: original H145 D2-inspired procedural airframe, matched to the hangar artwork.
 // All geometry is visual; the existing aircraft origin, rotor radius and mission physics are retained.
 export const ravenSections=[
- [-2.48,.035,.045,-.14],[-2.39,.36,.27,-.13],[-2.18,.74,.53,-.09],
+ [-2.48,.035,.045,-.29],[-2.39,.39,.23,-.24],[-2.18,.78,.48,-.13],
  [-1.88,1.03,.76,.01],[-1.53,1.22,.92,.03],[-1.08,1.31,.98,.02],
  [-.55,1.36,1.01,0],[.25,1.37,1.01,0],[1.05,1.34,.99,.02],
  [1.62,1.20,.90,.07],[2.02,.93,.72,.13],[2.33,.54,.48,.21],[2.48,.25,.28,.28],[2.56,.025,.035,.30]
 ];
 // H145 D3-inspired nose and fuller clamshell-door cabin, on the existing flight datum.
-export const h145Sections=[[-2.48,0.028,0.045,-0.18],[-2.37,0.39,0.26,-0.14],[-2.15,0.79,0.54,-0.08],[-1.82,1.07,0.75,0.015],[-1.47,1.23,0.89,0.04],[-1.02,1.31,0.96,0.03],[-0.52,1.36,0.995,0.015],[0.25,1.37,1,0.015],[1.05,1.36,0.99,0.02],[1.65,1.27,0.94,0.06],[2.03,1.02,0.79,0.1],[2.32,0.72,0.58,0.15],[2.48,0.38,0.35,0.22],[2.56,0.025,0.035,0.3]];
+export const h145Sections=[[-2.48,0.028,0.045,-0.30],[-2.37,0.42,0.23,-0.24],[-2.15,0.82,0.49,-0.14],[-1.82,1.07,0.75,0.015],[-1.47,1.23,0.89,0.04],[-1.02,1.31,0.96,0.03],[-0.52,1.36,0.995,0.015],[0.25,1.37,1,0.015],[1.05,1.36,0.99,0.02],[1.65,1.27,0.94,0.06],[2.03,1.02,0.79,0.1],[2.32,0.72,0.58,0.15],[2.48,0.38,0.35,0.22],[2.56,0.025,0.035,0.3]];
 const mix=(a,b,t)=>a+(b-a)*t;
 export function ravenSurface(z,angle,offset=0,variant='raven'){
  const q=variant==='h145'?h145Sections:ravenSections;let i=0;
@@ -15,8 +15,8 @@ export function ravenSurface(z,angle,offset=0,variant='raven'){
  const a=q[i],b=q[i+1],t=Math.max(0,Math.min(1,(z-a[0])/(b[0]-a[0])));
  const w=mix(a[1],b[1],t),h=mix(a[2],b[2],t),cy=mix(a[3],b[3],t);
  // Rounded cabin cross-section, with slightly flatter doors than a pure ellipse.
- const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),variant==='h145'?.72:.83);
- return [(w+offset)*shape(Math.cos(angle)),cy+(h+offset)*shape(Math.sin(angle)),z];
+ const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),variant==='h145'?.52:.64);
+ return [(w+offset)*shape(Math.cos(angle))*(1-.11*Math.max(0,Math.sin(angle))),cy+(h+offset)*shape(Math.sin(angle)),z];
 }
 export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='raven'){
  const h145=variant==='h145',sampleCabin=(z,angle,offset=0)=>ravenSurface(z,angle,offset,variant);
@@ -62,10 +62,10 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
  }
  for(const side of [-1,1]){
   // Split wraparound windscreen, orange center pillar, chin and cabin windows.
-  window(side,h145?-2.25:-2.28,h145?-1.11:-1.17,.18,1.49);
-  window(side,-1.09,-.47,.06,.79);
-  window(side,-.35,h145?.68:.57,.03,.66);
-  window(side,h145?.80:.69,h145?1.55:1.40,.05,.64);
+  window(side,h145?-2.25:-2.28,h145?-1.25:-1.30,.28,1.49);
+  window(side,-1.20,-.48,.06,.71);
+  window(side,-.35,h145?.68:.57,.05,.59);
+  window(side,h145?.80:.69,h145?1.55:1.40,.08,.57);
   window(side,-2.08,-1.48,-.58,-.23);
   // Door seams, handles, boarding step and small equipment access panels.
   for(const z of h145?[-.43,1.63]:[-.43,1.48]){
@@ -95,10 +95,11 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   for(const z of [-1.2,1.24])box(metal,skidX,-1.22,z,.18,.07,.24,details);
  }
  // Sculpted upper engine cowling, paired intakes and metal exhaust outlets.
- ell(orange,0,.94,h145?.29:.21,h145?1.09:1.12,h145?.42:.45,1.83,craft);
- ell(orange,0,1.27,-.28,.69,.25,.75,craft);
+ // Sculpted, squared engine deck instead of overlapping bubble meshes.
+ const deck=[[-1.20,.24,.09,.91],[-.85,.70,.23,1.03],[-.32,.91,.29,1.07],[.48,1.03,.29,1.05],[1.29,.94,.25,1.01],[1.85,.54,.15,.93]];
+ surface(32,32,(u,v)=>{const z=mix(-1.2,1.85,u);let i=0;while(i<deck.length-2&&z>deck[i+1][0])i++;const a=deck[i],b=deck[i+1],t=(z-a[0])/(b[0]-a[0]),ang=v*2*Math.PI,sh=n=>Math.sign(n)*Math.pow(Math.abs(n),.65);return [mix(a[1],b[1],t)*sh(Math.cos(ang)),mix(a[3],b[3],t)+mix(a[2],b[2],t)*sh(Math.sin(ang)),z];},paint,craft,()=>orange);
  for(const side of [-1,1]){
-  ell(orange,side*.64,1.01,.67,.49,.42,1.45,craft);
+  ell(orange,side*.64,1.01,.67,.42,.28,1.28,craft);
   ell(dark,side*.76,1.04,-.44,.31,.26,.16,craft);
   ell(metal,side*.76,1.04,-.49,.29,.23,.10,craft);
   ell(0x182227,side*.76,1.04,-.55,.24,.18,.09,craft);
