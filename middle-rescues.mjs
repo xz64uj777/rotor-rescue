@@ -5,7 +5,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const area={x:-350,z:-510,radius:70};
 const missing=[[-393,-547],[-303,-543],[-398,-474],[-302,-476]].map(([x,z])=>({x,z,name:'Missing climber',elevation:57}));
 const cliffs=[{x:-158,z:-340,name:'Injured climber',elevation:57},{x:335,z:-425,name:'Stranded guide',elevation:43}];
-export const floodPatients=[{x:110,z:-280,name:'Injured rooftop survivor',roof:5.5},{x:310,z:-470,name:'Stranded resident',roof:6.5},{x:425,z:-220,name:'Isolated resident',roof:7.2}];
+export const floodPatients=Object.freeze([{x:110,z:-280,name:'Community shelter',roof:5.5,people:6},{x:310,z:-470,name:'Isolated farmhouse',roof:6.5,people:2}]);
 function make(cliff){
  const hospital=cliff?{x:145,z:-90}:{x:-125,z:-105};
  const patient=q=>cliff?(q.delivered<2?cliffs[q.delivered]:missing[q.missingSite]||missing[0]):floodPatients[Math.min(2,q.delivered)];
@@ -19,7 +19,47 @@ function make(cliff){
  rescueBonus(q){return q.delivered===3&&Number.isFinite(q.criticalTime)&&q.criticalTime<=240?450:0}
  };
 }
-export const cliffRescue=make(true),floodRescue=make(false);
+export const cliffRescue=make(true);
+// Cabin seats are fictional balance limits, separate from the aircraft's sling-load rating.
+// The Skycrane has a large external lift capacity, but limited cabin seating.
+export const floodTotal=floodPatients.reduce((n,p)=>n+p.people,0);
+export const floodPersonKg=110;
+export function floodCapacity(craft,rating){
+ const seats=[2,3,6,8,2,4][craft]??2;
+ return Math.max(0,Math.min(seats,Math.floor(rating/floodPersonKg)));
+}
+export function floodSiteIndex(q){
+ const i=floodPatients.findIndex((p,j)=>q.picked[j]<p.people);
+ return i<0?floodPatients.length-1:i;
+}
+export function floodRemaining(q,index){return Math.max(0,floodPatients[index].people-q.picked[index]);}
+export const floodRescue={
+ rescueHospital:{x:-125,z:-105},lastKnown:null,
+ rescueState(random=Math.random,capacity=2){return {delivered:0,phase:'pickup',scan:0,criticalTime:null,picked:[0,0],onboard:0,capacity:clamp(Math.floor(capacity),1,8),trips:0};},
+ rescuePatient(q){return floodPatients[floodSiteIndex(q)]},
+ rescueDestination(q){return q.phase==='return'?{x:0,z:0}:q.phase==='medical'?this.rescueHospital:this.rescuePatient(q)},
+ rescueScan(q){return q},
+ rescueHoisted(q){
+  if(q.phase!=='pickup'||q.onboard>=q.capacity||q.picked.reduce((a,b)=>a+b,0)>=floodTotal)return q;
+  const picked=q.picked.slice();picked[floodSiteIndex(q)]++;
+  const onboard=q.onboard+1;
+  return {...q,picked,onboard,phase:onboard>=q.capacity||picked.reduce((a,b)=>a+b,0)===floodTotal?'medical':'pickup'};
+ },
+ rescueDepart(q){return q.phase==='pickup'&&q.onboard>0?{...q,phase:'medical'}:q},
+ rescueLanding(q,{hospital:atHospital,base,clock}){
+  // Accept a safe hospital landing with occupants even when the pilot flew there
+  // without pressing the optional early-evacuation button.
+  if(atHospital&&q.onboard>0&&(q.phase==='medical'||q.phase==='pickup')){
+   const delivered=q.delivered+q.onboard;
+   return {state:{...q,delivered,onboard:0,trips:q.trips+1,phase:delivered===floodTotal?'return':'pickup',criticalTime:q.criticalTime??clock},transferred:true,complete:false};
+  }
+  return {state:q,transferred:false,complete:q.phase==='return'&&q.delivered===floodTotal&&base};
+ },
+ rescueBonus(q){return q.delivered===floodTotal&&Number.isFinite(q.criticalTime)&&q.criticalTime<=240?450:0}
+};
+// Destructured methods are used by the flight engine: avoid reliance on `this`.
+floodRescue.rescueDestination=q=>q.phase==='return'?{x:0,z:0}:q.phase==='medical'?floodRescue.rescueHospital:floodRescue.rescuePatient(q);
+
 export const floodBounds={minX:0,maxX:570,minZ:-650,maxZ:-80};
 export const floodLevel=t=>.35+2.05*clamp(t/300,0,1);
 export function floodTerrain(x,z,h){const d=Math.hypot((x-285)/255,(z+365)/230);return mix(mix(-1.8+.22*Math.sin(x*.038+z*.026),Math.max(3.4,h),smooth(d,.90,1.16)),h,smooth(d,1.16,1.38))}

@@ -4,7 +4,7 @@ const num=(v,d=0)=>Number.isFinite(v)?v:d;
 export function migrateFleetCare(raw){
  return Object.fromEntries(Array.from({length:6},(_,i)=>{
   const p=raw?.[i]||{},j=p.recovery;
-  const recovery=j&&Number.isInteger(j.mission)&&j.mission>=0&&j.mission<15&&[j.x,j.z].every(Number.isFinite)?{mission:j.mission,x:clamp(j.x,-1520,1520),z:clamp(j.z,-1520,1520),people:clamp(Math.floor(num(j.people,1)),1,4),fault:j.fault==='hydraulics'?'hydraulics':'power'}:null;
+  const recovery=j&&Number.isInteger(j.mission)&&j.mission>=0&&j.mission<15&&[j.x,j.z].every(Number.isFinite)?{mission:j.mission,x:clamp(j.x,-1520,1520),z:clamp(j.z,-1520,1520),people:clamp(Math.floor(num(j.people,1)),1,9),fault:j.fault==='hydraulics'?'hydraulics':'power'}:null;
   return [i,{condition:clamp(num(p.condition,100),40,100),seconds:Math.max(0,num(p.seconds)),sorties:Math.max(0,Math.floor(num(p.sorties))),services:Math.max(0,Math.floor(num(p.services))),recoveries:Math.max(0,Math.floor(num(p.recoveries))),recovery}];
  }));
 }
@@ -27,7 +27,7 @@ export function applyFlightWear(care,i,flight){
  const seconds=flight.seconds,landing=flight.outcome==='success'?Math.min(2,Math.max(0,num(flight.sinkRate)-1.8)*.6+Math.max(0,num(flight.landingSpeed)-1.5)*.3):0;
  const condition=Math.max(40,c.condition-.25-seconds/60*.65-landing-(flight.outcome==='impact'?6:flight.outcome==='emergency'?4:0));
  const e=flight.emergency;
- const recovery=flight.outcome==='emergency'&&e?.stranded&&Number.isInteger(flight.mission)&&flight.mission>=0&&flight.mission<15&&[e.x,e.z].every(Number.isFinite)?{mission:flight.mission,x:e.x,z:e.z,people:clamp(Math.floor(num(e.people,1)),1,4),fault:e.fault==='hydraulics'?'hydraulics':'power'}:null;
+ const recovery=flight.outcome==='emergency'&&e?.stranded&&Number.isInteger(flight.mission)&&flight.mission>=0&&flight.mission<15&&[e.x,e.z].every(Number.isFinite)?{mission:flight.mission,x:e.x,z:e.z,people:clamp(Math.floor(num(e.people,1)),1,9),fault:e.fault==='hydraulics'?'hydraulics':'power'}:null;
  fleet[i]={...c,condition,seconds:c.seconds+seconds,sorties:c.sorties+1,recovery};
  return {fleet,wear:c.condition-condition,recovery};
 }
@@ -42,8 +42,9 @@ export function recoverySite(job,region){
  return {x,z};
 }
 export function recoveryAircraft(care,owned,current,stranded,capacities,people){
- const f=migrateFleetCare(care),mass=85*clamp(num(people,1),1,4);
+ const f=migrateFleetCare(care),mass=85*clamp(num(people,1),1,9);
  const eligible=i=>Number.isInteger(i)&&i!==stranded&&owned.includes(i)&&!f[i]?.recovery&&capacities[i]>=mass;
  const index=eligible(current)?current:owned.find(eligible);
- return index!==undefined?{index,loaner:false,mass}:{index:stranded===5?1:5,loaner:true,mass};
+ const reserve=[5,1,2,3,0,4].find(i=>i!==stranded&&capacities[i]>=mass);
+ return index!==undefined?{index,loaner:false,mass}:{index:reserve??(stranded===5?1:5),loaner:true,mass};
 }
