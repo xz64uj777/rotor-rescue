@@ -19,36 +19,89 @@ function kit(T,craft,details,h){
 export const chinookMounts=[[0,1.65,-2.6,4.5],[0,2.05,3.1,4.5]];
 export const skycraneMount=[0,2.15,-.25,6.1];
 export function buildChinook(T,craft,details,h){
- const {mesh,box,ell,tube,rotor,metal,dark,mat,surface,body,wheel,window,nav}=kit(T,craft,details,h);
- const olive=0x78836c,base=mat(olive,.64),lower=mat(0x4a5747,.68),tau=Math.PI*2;
- const S=Object.assign([[-4.55,.05,.05,-.12],[-4.35,.58,.52,.03],[-4.02,1.04,.85,.02],[-3.55,1.24,1.02,.02],[-2.7,1.32,1.08,.04],[-1.8,1.33,1.08,.04],[1.9,1.33,1.08,.04],[2.75,1.30,1.04,.04],[3.4,1.16,.88,.10],[3.95,.92,.64,.17],[4.35,.60,.40,.26],[4.47,.10,.10,.29]],{profile:.49,roofTaper:.06});
- body(S,base);surface(S,-4.02,3.95,Math.PI+.14,tau-.14,.022,lower);
- for(const [a,b] of [[.18,.68],[.76,1.50],[1.64,2.38],[2.46,2.96]])window(S,-4.28,-3.37,a,b);
- body([[-3.55,.32,.15,.98],[-3.15,.72,.30,1.17],[-2.60,.79,.37,1.22],[-2.02,.62,.24,1.12],[-1.64,.15,.08,1.05]],base);
- body([[1.65,.25,.13,.98],[2.16,.61,.52,1.28],[2.72,.80,.64,1.33],[3.28,.75,.63,1.33],[3.85,.52,.39,1.17],[4.16,.10,.08,.98]],base);
- for(const side of [-1,1]){
-  const a=side>0?.04:Math.PI-.49,b=side>0?.49:Math.PI-.04;
-  // Round/oval CH-47 cabin portholes conform to the body, not rectangular decals.
-  for(const z of [-2.18,-1.32,-.46,.40,1.26,2.12]){
-   for(const [radius,offset,color] of [[1,.026,dark],[.84,.046,0x304d5a]]){
-    const pos=[...falconPoint(S,z,side>0?.24:Math.PI-.24,offset)],ix=[];
-    for(let j=0;j<32;j++){const t=j*Math.PI/16;pos.push(...falconPoint(S,z+radius*.235*Math.cos(t),side>0?.24+radius*.245*Math.sin(t):Math.PI-.24-radius*.245*Math.sin(t),offset));}
-    for(let j=0;j<32;j++)ix.push(0,1+j,1+(j+1)%32);
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();craft.add(new T.Mesh(g,mat(color,.34)));
-   }
+ const {mesh,box,ell,tube,rotor,metal,dark,mat,surface,body,wheel,nav}=kit(T,craft,details,h);
+ const olive=0x747864,base=mat(olive,.69),lower=mat(0x555a49,.72),rubber=mat(0x252d2d,.75),glass=mat(0x334d57,.24,.32),tau=Math.PI*2;
+ // CH-47-inspired skin: flat-sided cargo cabin, low blunt nose, and upswept aft ramp.
+ const S=Object.assign([[-4.55,.10,.13,-.24],[-4.43,.53,.34,-.20],[-4.25,.90,.57,-.12],[-4.00,1.11,.77,-.04],[-3.70,1.22,.94,.01],[-3.35,1.29,1.00,.02],[-2.75,1.33,1.02,.02],[-1.75,1.33,1.02,.02],[-.3,1.33,1.02,.02],[1.2,1.33,1.02,.02],[2.35,1.31,1.00,.04],[2.95,1.26,.91,.10],[3.5,1.13,.76,.19],[4.05,.87,.55,.29],[4.36,.49,.31,.36],[4.47,.10,.10,.38]],{profile:.40,roofTaper:.035});
+ body(S,base);surface(S,-4.25,4.05,Math.PI+.16,tau-.16,.014,lower);
+ // Surface-conforming glazing. Longitudinal edges slope into the nose; no roof-wide bubble.
+ function patch(z0,z1,a0,a1,offset,material,parent=craft,slant=0){
+  const positions=[],indices=[],rows=12,cols=12;
+  for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){
+   const v=j/cols,a=a0+(a1-a0)*v,z=z0+(z1-z0)*i/rows+slant*(v-.5);
+   positions.push(...falconPoint(S,z,a,offset));
   }
-  ell(0x5d6a53,side*1.15,-.51,.35,.36,.31,3.20,craft);
-  ell(olive,side*1.10,.64,2.52,.48,.44,1.20,craft);
-  ell(dark,side*1.10,.64,1.38,.34,.29,.16,craft);
-  const outlet=mesh(new T.CylinderGeometry(.23,.29,.38,16),metal,side*1.13,.68,3.58,details);outlet.rotation.x=Math.PI/2;
-  ell(dark,side*1.13,.68,3.79,.20,.20,.03,details);
-  for(const z of [-2.5,2.5]){tube(craft,[side*.93,-.53,z],[side*1.26,-1.03,z],.11,metal);tube(craft,[side*.88,-.46,z+.28],[side*1.26,-.85,z],.06,dark);wheel(side*1.26,z);}
-  for(const z of [-2.73,2.68])box(dark,side*1.29,-.05,z,.055,.95,.035,details);
-  nav(side*1.43,-.26,.70,side<0?0xff3838:0x38ff80);
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*(cols+1)+j,b=a+1,c=a+cols+1;indices.push(a,b,c,b,c+1,c);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();const m=new T.Mesh(g,material);parent.add(m);return m;
  }
- const ramp=box(0x4b5648,0,-.20,3.98,1.48,.86,.12,details);ramp.rotation.x=-.38;
- for(let i=0;i<5;i++)box(0x303b32,0,-.57+i*.15,4.05,1.30,.035,.04,details);
- for(const [x,y,z,r] of chinookMounts){tube(craft,[x,y-.27,z],[x,y-.04,z],.13,metal);rotor(x,y,z,r);}
+ function pane(z0,z1,a,b,slant=0){
+  patch(z0,z1,a,b,.034,rubber,craft,slant);
+  patch(z0+.055,z1-.055,a+.035,b-.035,.058,glass,craft,slant);
+ }
+ for(const side of [-1,1]){
+  const angle=(a,b)=>side>0?[a,b]:[Math.PI-b,Math.PI-a];
+  const w=(z0,z1,a,b,s=0)=>pane(z0,z1,...angle(a,b),s*side);
+  w(-4.26,-3.60,.49,1.49,.18); // two sloping main windscreens
+  w(-3.92,-3.24,.10,.43,.13); // cockpit side window
+  w(-4.22,-3.66,-.56,-.13,-.10); // lower observation glazing
+  w(-3.61,-3.08,-.08,.09);
+  // Raised rescue door and service panel seams follow the actual skin.
+  for(const z of [-3.04,-2.48,2.63,3.02])patch(z,z+.017,...angle(-.42,.42),.025,rubber,details);
+  for(const a of [-.42,.42])patch(-3.04,-2.48,...angle(a,a+.016),.025,rubber,details);
+  // Four cabin portholes; radial subdivisions follow the curved skin rather than cutting into it.
+  function porthole(z,ry,rz,offset,material){
+   const positions=[],indices=[],n=24,rings=5;
+   const angleAt=y=>{const q=Math.max(-.99,Math.min(.99,(y-.02)/1.02));const a=Math.asin(Math.sign(q)*Math.pow(Math.abs(q),1/.40));return side>0?a:Math.PI-a;};
+   positions.push(...falconPoint(S,z,angleAt(.30),offset));
+   for(let k=1;k<=rings;k++)for(let j=0;j<n;j++){const a=tau*j/n;positions.push(...falconPoint(S,z+rz*k/rings*Math.cos(a),angleAt(.30+ry*k/rings*Math.sin(a)),offset));}
+   for(let j=0;j<n;j++)indices.push(0,1+j,1+(j+1)%n);
+   for(let k=1;k<rings;k++)for(let j=0;j<n;j++){const a=1+(k-1)*n+j,b=1+(k-1)*n+(j+1)%n,c=a+n,d=b+n;indices.push(a,b,c,b,d,c);}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();craft.add(new T.Mesh(g,material));
+  }
+  for(const z of [-1.86,-.58,.70,1.98]){porthole(z,.245,.23,.038,rubber);porthole(z,.204,.19,.061,glass);}
+  // Long squared-off external fuel sponsons, independent of aircraft physics.
+  const tank=Object.assign([[-2.78,.08,.10,-.47],[-2.56,.31,.32,-.49],[-2.16,.39,.38,-.50],[.15,.39,.38,-.50],[2.30,.38,.36,-.50],[2.75,.28,.26,-.47],[3.01,.06,.08,-.42]],{profile:.57});
+  const sponson=body(tank,base);sponson.position.x=side*1.13;
+  for(const z of [-2.13,-.45,1.20,2.36]){const seam=surface(tank,z,z+.023,-1.35,1.35,.018,lower);seam.position.x=side*1.13;}
+  // Rear-mounted twin turboshaft nacelles with stepped intakes and exhaust collars.
+  const nacelle=Object.assign([[1.35,.12,.13,.89],[1.53,.32,.31,.90],[1.80,.42,.38,.91],[2.28,.43,.39,.91],[2.85,.41,.36,.91],[3.35,.32,.29,.91],[3.53,.27,.26,.91]],{profile:.86});
+  const eng=body(nacelle,base);eng.position.x=side*1.03;
+  const inlet=mesh(new T.TorusGeometry(.26,.045,8,24),metal,side*1.03,.91,1.46,craft);
+  ell(dark,side*1.03,.91,1.48,.24,.24,.04,craft);
+  for(let j=0;j<7;j++){const f=box(0x626c6b,side*1.03,.91,1.44,.39,.025,.018,details);f.rotation.z=j*Math.PI/7;}
+  const exhaust=mesh(new T.CylinderGeometry(.25,.29,.44,20),0x7e827a,side*1.03,.91,3.67,craft);exhaust.rotation.x=Math.PI/2;
+  mesh(new T.TorusGeometry(.24,.035,8,24),metal,side*1.03,.91,3.90,craft);
+  ell(dark,side*1.03,.91,3.88,.21,.21,.026,craft);
+  for(const z of [1.89,3.24]){const ring=mesh(new T.TorusGeometry(z<2?.40:.31,.018,6,24),0x565c53,side*1.03,.91,z,details);}
+  // Dual front tires and single aft tires; unchanged touchdown datum.
+  for(const z of [-2.5,2.5]){
+   tube(craft,[side*.92,-.57,z],[side*1.26,-1.03,z],.10,metal);
+   tube(craft,[side*.84,-.48,z+.28],[side*1.26,-.88,z],.055,dark);
+   tube(details,[side*1.12,-.84,z],[side*1.26,-1.03,z],.045,0xb0b5ae);
+   if(z<0){wheel(side*1.26-.11,z,-1.03,.34,.18);wheel(side*1.26+.11,z,-1.03,.34,.18);}else wheel(side*1.26,z,-1.03,.34,.25);
+  }
+  for(let j=0;j<5;j++)box(0x3d473e,side*1.28,.65,-2.65+j*.075,.035,.11,.035,details);
+  const handle=box(metal,side*1.32,.06,-2.70,.035,.035,.16,details);
+  nav(side*1.49,-.25,.70,side<0?0xff3838:0x38ff80);
+  tube(details,[side*1.22,.62,-1.95],[side*1.25,.62,1.9],.022,0x4b5147);
+ }
+ // Front and aft gearbox pylons have flat upper decks and sloped leading edges.
+ const front=Object.assign([[-3.69,.23,.10,.92],[-3.43,.54,.31,1.14],[-3.13,.66,.40,1.15],[-2.79,.69,.43,1.15],[-2.43,.64,.37,1.13],[-2.05,.48,.22,1.04],[-1.67,.10,.07,.98]],{profile:.54});
+ const aft=Object.assign([[1.75,.15,.10,.95],[2.04,.42,.31,1.14],[2.38,.60,.52,1.32],[2.78,.73,.66,1.31],[3.15,.75,.66,1.31],[3.51,.68,.58,1.28],[3.89,.49,.38,1.20],[4.18,.10,.09,1.00]],{profile:.50});
+ body(front,base);body(aft,base);
+ for(const [x,y,z,r] of chinookMounts){
+  const cap=mesh(new T.CylinderGeometry(.32,.38,.09,20),0x484f48,x,y-.13,z,craft);
+  tube(craft,[x,y-.18,z],[x,y-.025,z],.125,metal);
+  rotor(x,y,z,r);
+ }
+ // Closed rear loading ramp with skin-following perimeter, hinges and tie-down points.
+ for(const side of [-1,1]){
+  const a=side>0?-.28:Math.PI+.26;patch(3.05,4.33,a,a+.022,.035,rubber,details);
+ }
+ patch(3.05,3.08,Math.PI+.27,tau-.27,.033,rubber,details);
+ for(const x of [-.45,.45])box(0x444b40,x,-.21,4.02,.14,.075,.18,details);
+ tube(details,[0,1.04,-.60],[0,1.36,-.55],.022,dark);
+ tube(details,[0,1.04,.82],[0,1.26,.88],.020,dark);
 }
 export function buildSkycrane(T,craft,details,h){
  const {mesh,box,ell,tube,rotor,metal,dark,mat,surface,body,wheel,window,nav}=kit(T,craft,details,h);

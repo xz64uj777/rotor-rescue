@@ -1,4 +1,4 @@
-import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=rotor83';
+import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=rotor85';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
 import {midnightHospital,midnightState,midnightPickup,midnightDepart,midnightLanding} from './midnight-rescue.mjs?v=rotor64';

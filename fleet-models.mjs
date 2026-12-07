@@ -1,7 +1,7 @@
 // Shared flight and hangar model geometry. No aircraft handling or mission logic.
 import {buildFalcon} from './falcon-airframe.mjs?v=rotor83';
 import {buildAtlas} from './atlas-airframe.mjs?v=rotor83';
-import {buildChinook,buildSkycrane} from './heavy-airframes.mjs?v=rotor83';
+import {buildChinook,buildSkycrane} from './heavy-airframes.mjs?v=rotor85';
 import {buildRaven} from './raven-airframe.mjs?v=rotor83';
 export function fleetRotor(T,craft,id,{mesh,box,tube},x,y,z,r){
   const black=0x363c3a;
