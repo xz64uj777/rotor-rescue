@@ -32,6 +32,12 @@ import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js';
 import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
+function searchlightLeadStep(previous,vx,vz,heading,dt,grounded){
+ const mph=grounded?0:Math.max(0,-(vx*Math.sin(heading)+vz*Math.cos(heading)))*2.2369362920544;
+ const t=Math.max(0,Math.min(1,(mph-4)/31));
+ const target=t*t*(3-2*t);
+ return previous+(target-previous)*(1-Math.exp(-Math.max(0,dt)*3.5));
+}
 function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,blend,moving,precision=false,softCruise=false){
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const smooth=(v,min,max)=>{const t=clamp((v-min)/(max-min),0,1);return t*t*(3-2*t)};
@@ -455,7 +461,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  if(s.craft!==0&&s.craft!==1&&s.craft!==2&&s.craft!==3&&s.craft!==4&&(s.craft!==5&&s.craft!==6)){for(let sign of [-1,1]){let exhaust=mesh(new T.CylinderGeometry(.15,.18,.46,10),0x545650,sign*.52,.65,s.craft===3?2.25:1.25,craftDetails);exhaust.rotation.x=Math.PI/2;}}
  if(s.craft!==0&&s.craft!==1&&s.craft!==2&&s.craft!==3&&s.craft!==4&&(s.craft!==5&&s.craft!==6)){let antenna=box(0x3b4545,0,.85,s.craft===3?-1.1:1.25,.055,.58,.055,craftDetails);antenna.rotation.z=.16;}
  const strobe=ell(0xffdfc9,0,(s.craft===5||s.craft===6)?2.05:1.16,(s.craft===5||s.craft===6)?4.93:s.craft===3?2.4:.7,.12,.07,.12,craftDetails);strobe.material=new T.MeshBasicMaterial({color:0xff4636});
- const searchlight=new T.SpotLight(0xfff0cc,0,nightSearch?120:90,.55,.55,1.3);searchlight.position.set(0,-.8,-.7);searchlight.target.position.set(0,-30,nightSearch?-13:-5);craft.add(searchlight,searchlight.target);const lampHousing=ell(0x303a3e,0,-.92,-.9,.22,.22,.25,craft);const lampLens=ell(0xfff1bb,0,-1.08,-.93,.15,.07,.17,craft);lampLens.material=new T.MeshBasicMaterial({color:0xfff1bb});
+ const searchlight=new T.SpotLight(0xfff0cc,0,nightSearch?120:90,.55,.55,1.3);searchlight.position.set(0,-.8,-.7);searchlight.target.position.set(0,-30,nightSearch?-13:-5);craft.add(searchlight,searchlight.target);let searchlightLead=0;const searchlightDirection=new T.Vector3(),searchlightInverse=new T.Quaternion();const lampHousing=ell(0x303a3e,0,-.92,-.9,.22,.22,.25,craft);const lampLens=ell(0xfff1bb,0,-1.08,-.93,.15,.07,.17,craft);lampLens.material=new T.MeshBasicMaterial({color:0xfff1bb});
  let ravenTailRotor=null;
  if(s.craft===1){buildKestrel(T,craft,craftDetails,{mesh,box,ell,tube,rotor});}
  else{ravenTailRotor=fleetAirframe(T,craft,craftDetails,s.craft,{mesh,box,ell,tube,rotor})||null;}
@@ -939,6 +945,12 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  if(forwardBase){const service=forwardFuelStep({fuel,capacity:fuelCapacity,reserve:forwardFuel,dt,grounded,onPad:onForwardPad(forwardBase,x,z),winchBusy:Boolean(hoist||cableDeploy||cableDown)});fuel=service.fuel;forwardFuel=service.reserve;forwardRefueling=service.added>0;}
  if(!grounded)fuel-=dt*(.78+(((aboard&&!fireMission)||hoist||waterLoaded||carried)?.24:0)+(industrial?handlingLoad*.32:0))*fuelBurnScale;if(industrial&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg('Dispatch: fuel reserve low. Consider skipping the optional pump.')}if(whiteout&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg(missionStage===3?'Fuel reserve is low. Stand down and return to base, or continue at your own risk.':'Fuel reserve is low. Keep a direct route to the next safe landing.')}if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
  craft.position.set(x,y,z);
+ // Stabilize beam against pitch/roll; look farther ahead only with positive forward ground speed.
+ searchlightLead=searchlightLeadStep(searchlightLead,vx,vz,craft.rotation.y,dt,grounded);
+ const beamForward=(nightSearch?12.3:4.3)+(38-(nightSearch?12.3:4.3))*searchlightLead;
+ searchlightDirection.set(-Math.sin(craft.rotation.y)*beamForward,-29.2,-Math.cos(craft.rotation.y)*beamForward);
+ searchlightInverse.copy(craft.quaternion).invert();
+ searchlight.target.position.copy(searchlightDirection.applyQuaternion(searchlightInverse)).add(searchlight.position);
  if(thermalTarget){
   const searching=nightSearch?midnight.phase==='search'&&!located&&!aboard:rescue.phase==='search';
   let visible=false;
