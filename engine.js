@@ -10,11 +10,12 @@ export async function selectEngine(preference='Auto', deps={}){
  let candidate,abandoned=false,timer;
  const work=async()=>{const T=await load();if(abandoned)throw Error('Renderer setup cancelled');
  candidate=new T.WebGPURenderer({antialias:true,forceWebGL:preference==='Modern WebGL',powerPreference:'high-performance'});
- await candidate.init();
+ try{await candidate.init()}catch(error){candidate.dispose();throw error}
+ // Initialization may allocate GPU resources after the fallback has started.
  if(abandoned){candidate.dispose();throw Error('Renderer setup cancelled')}
  const label=candidate.backend?.isWebGPUBackend?'WebGPU':'WebGL 2';
  return {T,renderer:candidate,label:label+' · r'+T.REVISION,modern:true,reason:preference==='WebGPU'&&label!=='WebGPU'?'WebGPU unavailable; using WebGL 2.':''};};
  try{return await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Renderer startup timed out')),10000)})]);}
- catch(error){abandoned=true;try{candidate?.dispose()}catch{}return makeClassic(String(error?.message||error));}
+ catch(error){abandoned=true;return makeClassic(String(error?.message||error));}
  finally{clearTimeout(timer)}
 }
