@@ -1,0 +1,54 @@
+// SI units. x and z are horizontal offsets of the load relative to the hoist.
+const gravity = 9.81;
+const minLength = 0.8;
+
+export function loadTension(q, length, ax = 0, az = 0, ay = 0) {
+  length = Math.max(minLength, length);
+  const down = Math.sqrt(Math.max(0.1 * length * length, length * length - q.x * q.x - q.z * q.z));
+  const verticalSpeed = (q.x * q.vx + q.z * q.vz) / down;
+  const speedSquared = q.vx * q.vx + q.vz * q.vz + verticalSpeed * verticalSpeed;
+  const radialGravity = ((gravity + ay) * down - ax * q.x - az * q.z) / length;
+  return Math.max(0, radialGravity + speedSquared / length) / gravity;
+}
+
+export function loadedSling(q, length, dt, dx, dz, damping = 1, limit = 0.85, ay = 0) {
+  if (dt <= 0) return {...q};
+  length = Math.max(minLength, length);
+  const cap = length * Math.min(0.88, limit);
+  const steps = Math.ceil(dt / 0.012);
+  const h = dt / steps;
+  const ax = dx / dt, az = dz / dt;
+  const drag = Math.exp(-damping * 0.24 * h);
+  let {x, z, vx, vz} = q;
+  for (let i = 0; i < steps; i++) {
+    const initialOffset = Math.hypot(x, z);
+    if (initialOffset > cap) {
+      x *= cap / initialOffset;
+      z *= cap / initialOffset;
+    }
+    const pull = loadTension({x, z, vx, vz}, length, ax, az, ay) * gravity / length;
+    vx = (vx + (-ax - pull * x) * h) * drag;
+    vz = (vz + (-az - pull * z) * h) * drag;
+    x += vx * h;
+    z += vz * h;
+    const offset = Math.hypot(x, z);
+    if (offset > cap) {
+      x *= cap / offset;
+      z *= cap / offset;
+      const outward = Math.max(0, (vx * x + vz * z) / cap);
+      vx -= outward * x / cap;
+      vz -= outward * z / cap;
+    }
+  }
+  return {x, z, vx, vz};
+}
+
+export function rigRating(mass, capacity) {
+  return Math.max(1, capacity * 0.30, mass * 1.4);
+}
+
+export function loadReaction(q, length, mass, capacity, hover = false) {
+  const gain = Math.min(0.65, Math.max(0, mass / Math.max(1, capacity)) * 0.8) * (hover ? 0.45 : 1);
+  const force = Math.min(3, loadTension(q, length)) * gravity * gain / Math.max(minLength, length);
+  return {x: Math.max(-3, Math.min(3, q.x * force)), z: Math.max(-3, Math.min(3, q.z * force))};
+}

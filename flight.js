@@ -1,3 +1,4 @@
+import {loadTension,loadedSling,rigRating,loadReaction} from './sling-dynamics.mjs';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=rotor85';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
@@ -71,10 +72,6 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  vz=nextVz+(worldZ-nextVz)*brakingBlend;
  return {vx,vz,heading,roll,pitch,brakingBlend,turnRate:dt>0?turn/dt:0,command:{x:lateral*ch-longitudinal*sh,z:-lateral*sh-longitudinal*ch,strength:Math.min(1,Math.hypot(lateral,longitudinal)),precision}};
 }
-function loadTension(q,l,ax=0,az=0,ay=0){l=Math.max(.8,l);const down=Math.sqrt(Math.max(.1*l*l,l*l-q.x*q.x-q.z*q.z)),radial=(q.x*q.vx+q.z*q.vz)/down;return Math.max(0,((9.81+ay)*down-ax*q.x-az*q.z)/l+(q.vx*q.vx+q.vz*q.vz+radial*radial)/l)/9.81;}
-function loadedSling(q,l,dt,dx,dz,damping=1,limit=.85,ay=0){if(dt<=0)return {...q};l=Math.max(.8,l);const cap=l*Math.min(.88,limit),n=Math.ceil(dt/.012),h=dt/n,ax=dx/dt,az=dz/dt;let {x,z,vx,vz}=q;for(let i=0;i<n;i++){const r0=Math.hypot(x,z);if(r0>cap){x*=cap/r0;z*=cap/r0;}const pull=loadTension({x,z,vx,vz},l,ax,az,ay)*9.81/l,drag=Math.exp(-damping*.24*h);vx=(vx+(-ax-pull*x)*h)*drag;vz=(vz+(-az-pull*z)*h)*drag;x+=vx*h;z+=vz*h;const r=Math.hypot(x,z);if(r>cap){x*=cap/r;z*=cap/r;const outward=Math.max(0,(vx*x+vz*z)/cap);vx-=outward*x/cap;vz-=outward*z/cap;}}return {x,z,vx,vz};}
-function rigRating(mass,capacity){return Math.max(1,capacity*.30,mass*1.4);}
-function loadReaction(q,l,mass,capacity,hover=false){const gain=Math.min(.65,Math.max(0,mass/Math.max(1,capacity))*.8)*(hover?.45:1);const force=Math.min(3,loadTension(q,l))*9.81*gain/Math.max(.8,l);return {x:Math.max(-3,Math.min(3,q.x*force)),z:Math.max(-3,Math.min(3,q.z*force))};}
 export async function fly(id,level,air,s,events,forceClassic=false,missionOptions={}){
  const practice=events.practice===true,recoveryMission=id===15&&!!missionOptions.recoveryJob,recoveryPoint=recoveryMission?recoverySite(missionOptions.recoveryJob,level[3]):null;
  const industrial=id===9,gridMission=id===11,roofMission=id===3||gridMission,offshore=id===10,cableMission=id===14,nightSearch=id===2,whiteout=id===8,routeChoice=missionOptions.route==='valley'?'valley':'ridge',variation=missionOptions.variation||defaultVariation(id,1),nightRescueMission=id===13,cliffMission=id===4,floodMission=id===7,maydayMission=id===6,rescueMission=id===12||nightRescueMission||cliffMission||floodMission||maydayMission;
