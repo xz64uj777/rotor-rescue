@@ -2,16 +2,26 @@
 const gravity = 9.81;
 const minLength = 0.8;
 
-export function loadTension(q, length, ax = 0, az = 0, ay = 0) {
-  length = Math.max(minLength, length);
-  const down = Math.sqrt(Math.max(0.1 * length * length, length * length - q.x * q.x - q.z * q.z));
-  const verticalSpeed = (q.x * q.vx + q.z * q.vz) / down;
-  const speedSquared = q.vx * q.vx + q.vz * q.vz + verticalSpeed * verticalSpeed;
-  const radialGravity = ((gravity + ay) * down - ax * q.x - az * q.z) / length;
-  return Math.max(0, radialGravity + speedSquared / length) / gravity;
+// The vertical component follows |offset|² = length². Positive reel rate pays out.
+export function relativeVerticalSpeed(q, length, reelRate = 0) {
+  const down = hangingDepth(q, length);
+  return (q.x * q.vx + q.z * q.vz - length * reelRate) / down;
 }
 
-export function loadedSling(q, length, dt, dx, dz, damping = 1, limit = 0.85, ay = 0) {
+function hangingDepth(q, length) {
+  return Math.sqrt(Math.max(0.1 * length * length, length * length - q.x * q.x - q.z * q.z));
+}
+
+export function loadTension(q, length, ax = 0, az = 0, ay = 0, reelRate = 0) {
+  length = Math.max(minLength, length);
+  const down = hangingDepth(q, length);
+  const verticalSpeed = relativeVerticalSpeed(q, length, reelRate);
+  const tangentSpeedSquared = Math.max(0, q.vx*q.vx + q.vz*q.vz + verticalSpeed*verticalSpeed - reelRate*reelRate);
+  const radialGravity = ((gravity + ay) * down - ax * q.x - az * q.z) / length;
+  return Math.max(0, radialGravity + tangentSpeedSquared / length) / gravity;
+}
+
+export function loadedSling(q, length, dt, dx, dz, damping = 1, limit = 0.85, ay = 0, reelRate = 0) {
   if (dt <= 0) return {...q};
   length = Math.max(minLength, length);
   const cap = length * Math.min(0.88, limit);
@@ -26,7 +36,7 @@ export function loadedSling(q, length, dt, dx, dz, damping = 1, limit = 0.85, ay
       x *= cap / initialOffset;
       z *= cap / initialOffset;
     }
-    const pull = loadTension({x, z, vx, vz}, length, ax, az, ay) * gravity / length;
+    const pull = loadTension({x, z, vx, vz}, length, ax, az, ay, reelRate) * gravity / length;
     vx = (vx + (-ax - pull * x) * h) * drag;
     vz = (vz + (-az - pull * z) * h) * drag;
     x += vx * h;
@@ -47,8 +57,30 @@ export function rigRating(mass, capacity) {
   return Math.max(1, capacity * 0.30, mass * 1.4);
 }
 
-export function loadReaction(q, length, mass, capacity, hover = false) {
-  const gain = Math.min(0.65, Math.max(0, mass / Math.max(1, capacity)) * 0.8) * (hover ? 0.45 : 1);
+function massRatio(mass, capacity) {
+  // Rotor 86 uses rated lifting capacity as a gameplay proxy for aircraft mass.
+  return Math.min(0.65, Math.max(0, mass / Math.max(1, capacity)) * 0.8);
+}
+
+export function hoverReaction(q, length, mass, capacity) {
+  const gain = massRatio(mass, capacity) * 0.45;
   const force = Math.min(3, loadTension(q, length)) * gravity * gain / Math.max(minLength, length);
-  return {x: Math.max(-3, Math.min(3, q.x * force)), z: Math.max(-3, Math.min(3, q.z * force))};
+  return {x: Math.max(-3, Math.min(3, q.x * force)), z: Math.max(-3, Math.min(3, q.z * force)), y: 0};
+}
+
+export function cableReaction(q, length, mass, capacity, ax, az, ay, reelRate = 0) {
+  length = Math.max(minLength, length);
+  const ratio = massRatio(mass, capacity);
+  const nx = q.x / length, nz = q.z / length, ny = -hangingDepth(q, length) / length;
+
+  // The flight controller already supports the static payload. Solve scalar
+  // tension with the aircraft's equal-and-opposite reaction in the constraint:
+  // a_hoist = a_command + ratio * (tension * n + gravity * up).
+  const tension = loadTension(q, length, ax, az, ay + ratio * gravity, reelRate) * gravity / (1 + ratio);
+  const x = ratio * tension * nx, z = ratio * tension * nz;
+  const y = ratio * (tension * ny + gravity);
+  // Retain braking authority during extreme swings. A vector limit avoids
+  // stronger kicks on a diagonal than when the aircraft is facing a map axis.
+  const scale = 3 / Math.max(3, Math.hypot(x, y, z));
+  return {x: x * scale, y: y * scale, z: z * scale};
 }

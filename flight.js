@@ -1,4 +1,4 @@
-import {loadTension,loadedSling,rigRating,loadReaction} from './sling-dynamics.mjs';
+import {loadTension,loadedSling,rigRating,hoverReaction,cableReaction,relativeVerticalSpeed} from './sling-dynamics.mjs';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=rotor85';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
@@ -515,7 +515,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  winchStack.className='winch-control winch-stack';winch.classList.remove('winch-control');
  const hookShortcut=document.createElement('button');hookShortcut.type='button';hookShortcut.textContent='Hook view';hookShortcut.hidden=true;hookShortcut.setAttribute('aria-pressed','false');
  const manualWinch=document.createElement('button');manualWinch.type='button';if(truckMission)manualWinch.dataset.key='r';manualWinch.textContent='Lower hook';manualWinch.setAttribute('aria-label','Deploy or stow empty sling hook');manualWinch.hidden=!truckMission;
- const emergency=document.createElement('button');emergency.type='button';emergency.textContent='Emergency release';emergency.hidden=true;emergency.style.background='#8f3529';emergency.onclick=()=>{if(paused||ended||!aboard||brokenDrop)return;if(emergencyUntil<=clock){emergencyUntil=clock+3;emergency.textContent='Confirm DROP';msg('Tap Confirm DROP to jettison cargo.');return}beginCargoDrop('Emergency release',vx+swingVx,vz+swingVz,vy-cableRate,true);};const floodDepartButton=document.createElement('button');floodDepartButton.type='button';floodDepartButton.textContent='Evacuate now';floodDepartButton.hidden=true;floodDepartButton.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;if(nightSearch){if(midnight.phase==='search'&&midnight.onboard){midnight=midnightDepart(midnight);sendMidnightTransfer();}return}if(!groupRescue||!['pickup','search'].includes(rescue.phase)||rescue.onboard===0)return;rescue=rescueContract.rescueDepart(rescue);sendFloodHospital('Dispatch: Early evacuation.');};winchStack.append(hookShortcut,manualWinch,emergency,winch);if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(winchStack);
+ const emergency=document.createElement('button');emergency.type='button';emergency.textContent='Emergency release';emergency.hidden=true;emergency.style.background='#8f3529';emergency.onclick=()=>{if(paused||ended||!aboard||brokenDrop)return;if(emergencyUntil<=clock){emergencyUntil=clock+3;emergency.textContent='Confirm DROP';msg('Tap Confirm DROP to jettison cargo.');return}beginCargoDrop('Emergency release',vx+swingVx,vz+swingVz,cargoReleaseVerticalSpeed(),true);};const floodDepartButton=document.createElement('button');floodDepartButton.type='button';floodDepartButton.textContent='Evacuate now';floodDepartButton.hidden=true;floodDepartButton.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;if(nightSearch){if(midnight.phase==='search'&&midnight.onboard){midnight=midnightDepart(midnight);sendMidnightTransfer();}return}if(!groupRescue||!['pickup','search'].includes(rescue.phase)||rescue.onboard===0)return;rescue=rescueContract.rescueDepart(rescue);sendFloodHospital('Dispatch: Early evacuation.');};winchStack.append(hookShortcut,manualWinch,emergency,winch);if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(winchStack);
  const cliffPick=document.createElement('button');cliffPick.type='button';cliffPick.hidden=true;cliffPick.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown||!(cliffMission||maydayMission)||rescue.phase!=='pickup')return;const ids=maydayMission?maydayChoices(rescue):cliffChoices(rescue);if(ids.length<2)return;rescue=(maydayMission?maydaySelect:cliffSelect)(rescue,ids[(ids.indexOf(rescue.selected)+1)%ids.length]);if(maydayMission)syncMaydayTarget();else syncCliffTarget();msg('Selected: '+rescuePatient(rescue).name);};if(cliffMission||maydayMission)winchStack.append(cliffPick);
  const firePick=document.createElement('button');firePick.type='button';firePick.hidden=!fireMission;firePick.onclick=()=>{if(paused||ended||!fireMission||fire.done||fireFill)return;if(waterLoaded){const ids=fireActive(fire);fireSelected=ids[(ids.indexOf(fireSelected)+1)%ids.length];}else lakeSelected=(lakeSelected+1)%fireLakes.length;syncFireTarget();};if(fireMission)winchStack.append(firePick);
  const actionCue=document.createElement('small');actionCue.className='action-cue';winchStack.prepend(actionCue);
@@ -680,6 +680,10 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
 
  function recoverAircraft(){
   clearCheckpoint();stop();events.finish(false,'Cargo jettisoned. Crew and aircraft landed safely. Contract closed without payout.',0,{recovered:true,career:careerReport('standDown')});
+ }
+ function cargoReleaseVerticalSpeed(){
+  if(!slingLifted||loadSupported)return 0;
+  return vy+relativeVerticalSpeed({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},Math.max(.8,slingLength),cableRate);
  }
  function beginCargoDrop(reason,dx,dz,dy,recover=false){recoveringAircraft=recover;if(!recover)incident();if(predictionRing)predictionRing.visible=false;cargoData.hidden=true;cargoToggle.hidden=true;normalSpeedLabel.hidden=speedReadout.hidden=false;clearCheckpoint();brokenDrop={age:0,vx:dx,vz:dz,vy:dy,reason};aboard=false;rope.visible=winchHook.visible=false;hookShortcut.hidden=manualWinch.hidden=emergency.hidden=true;winch.disabled=true;stopCable();for(const b of cablePanel.querySelectorAll('button'))b.disabled=true;stressText.textContent=reason.toUpperCase();tip.textContent=reason.toUpperCase()+' · CARGO LOST';if(recover){
   slingLifted=false;cablePanel.hidden=winch.hidden=true;beacon.visible=true;beacon.position.set(0,baseY+.3,0);
@@ -890,7 +894,12 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;
   const limited=suspendedVelocity({vx:previousVx,vz:previousVz,vy:previousVy},{vx,vz,vy},dt,loadFraction,motion.command);
   vx=limited.vx;vz=limited.vz;vy=limited.vy;
-  if(!loadSupported&&loadClearance>.1){const pull=loadReaction({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,loadKg,air[2],precisionHover);vx+=pull.x*dt;vz+=pull.z*dt;}
+  if(!loadSupported&&loadClearance>.1&&dt>0){
+   const swing={x:slingX,z:slingZ,vx:swingVx,vz:swingVz};
+   const pull=precisionHover?hoverReaction(swing,slingLength,loadKg,air[2]):
+    cableReaction(swing,slingLength,loadKg,air[2],(vx-previousVx)/dt,(vz-previousVz)/dt,(vy-previousVy)/dt,cableRate);
+   vx+=pull.x*dt;vy+=pull.y*dt;vz+=pull.z*dt;
+  }
  }
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
  if(suspendedCargo){
@@ -1023,7 +1032,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
  cablePanel.hidden=false;const oldCable=slingLength;const loadX=anchor.x+slingX,loadZ=anchor.z+slingZ;const floorUnderLoad=supportSurface(loadX,loadZ);slingLength=adjustCable(slingLength,cableCommand,dt,anchor.y,floorUnderLoad,harnessHeight,Math.hypot(slingX,slingZ),equipment.reelRate);cableRate=dt>0?(slingLength-oldCable)/dt:0;cableDisplay.textContent=Math.round(slingLength/.3048)+' ft / 98 ft';
  if(slingLifted && dt>0){
-  const next=loadedSling({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,dt,vx-previousVx,vz-previousVz,difficulty.damping,.85,(vy-previousVy)/Math.max(.016,dt));slingX=next.x;slingZ=next.z;swingVx=next.vx;swingVz=next.vz;
+  const next=loadedSling({x:slingX,z:slingZ,vx:swingVx,vz:swingVz},slingLength,dt,vx-previousVx,vz-previousVz,difficulty.damping,.85,(vy-previousVy)/dt,cableRate);slingX=next.x;slingZ=next.z;swingVx=next.vx;swingVz=next.vz;
  }
  const lx=anchor.x+slingX,lz=anchor.z+slingZ,vertical=Math.sqrt(Math.max(0,slingLength*slingLength-slingX*slingX-slingZ*slingZ)),ly=anchor.y-vertical-harnessHeight;
  const loadFloor=supportSurface(lx,lz);
@@ -1032,12 +1041,13 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  clearanceText.textContent=(loadSupported?'Load supported · ':'Clearance ')+Math.round(loadClearance/.3048)+' ft';
  if(ly>loadFloor+.35)slingLifted=true;
  const suspended=slingLifted&&ly>loadFloor+.1;
- const swingState={x:slingX,z:slingZ,vx:swingVx,vz:swingVz},stress={lift:suspended?100*loadKg*loadTension(swingState,slingLength,(vx-previousVx)/Math.max(.016,dt),(vz-previousVz)/Math.max(.016,dt),(vy-previousVy)/Math.max(.016,dt))/(rigRating(loadKg,air[2])*equipment.cableMultiplier):0,angle:Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(.8,slingLength)))*180/Math.PI};
+ const invDt=dt>0?1/dt:0;
+ const swingState={x:slingX,z:slingZ,vx:swingVx,vz:swingVz},stress={lift:suspended?100*loadKg*loadTension(swingState,slingLength,(vx-previousVx)*invDt,(vz-previousVz)*invDt,(vy-previousVy)*invDt,cableRate)/(rigRating(loadKg,air[2])*equipment.cableMultiplier):0,angle:Math.asin(Math.min(1,Math.hypot(slingX,slingZ)/Math.max(.8,slingLength)))*180/Math.PI};
  recorderTension=suspended?stress.lift:0;recorderSwing=stress.angle;
  const overload=overloadStep(overloadSeconds,stress.lift,dt,suspended);overloadSeconds=overload.seconds;
  stressSmooth+=(stress.lift-stressSmooth)*(1-Math.exp(-dt*6));const shown=Math.round(Math.max(stressSmooth,stress.lift));
  stressBar.value=Math.min(100,shown);stressText.textContent=shown+'% · '+Math.round(stress.angle)+'°';stressText.style.color=shown>=90?'#ff8a85':shown>=70?'#ffdc83':'#b7f0c5';
- if(overload.broken){payload.position.set(lx,Math.max(loadFloor,ly),lz);beginCargoDrop('Sling cable snapped from excessive tension',vx+swingVx,vz+swingVz,vy-cableRate);return;}
+ if(overload.broken){payload.position.set(lx,Math.max(loadFloor,ly),lz);beginCargoDrop('Sling cable snapped from excessive tension',vx+swingVx,vz+swingVz,cargoReleaseVerticalSpeed());return;}
  if(stress.lift>100&&clock-lastCriticalWarning>3){lastCriticalWarning=clock;msg('Dispatch: cable overload. Ease controls immediately.');}
  else if(shown>=90&&clock-lastStressWarning>15){lastStressWarning=clock;msg('Dispatch: high cable tension. Ease the controls.');}
  if(offshore){const ready=platformRelease(loadSupported,lx,lz,loadFloor);if(ready&&!releaseReady)msg('Dispatch: equipment supported. Clear to release.');releaseReady=ready;if(slingLifted&&(ly<loadFloor-.7||loadFloor===0&&ly<.2)){finish(false,'Equipment struck the sea or platform. Climb for clearance.');return;}}
