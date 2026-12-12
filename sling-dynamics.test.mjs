@@ -82,3 +82,13 @@ test('coupled turns and braking stay bounded across frame rates', () => {
     close(r.q.z, ref.q.z, 0.07);
   }
 });
+
+import {heavyLoadAttitude} from './sling-dynamics.mjs';
+test('airframe rocks toward heavy cable pull in body coordinates only', () => {
+  close(heavyLoadAttitude(260, 2, 0, 0).roll, 0);
+  close(heavyLoadAttitude(820, 0, 0, 1).pitch, 0);
+  close(heavyLoadAttitude(820, 1, 0, 0).roll, 0.07);
+  close(heavyLoadAttitude(820, 1, 0, Math.PI/2).pitch, -0.07);
+  const diagonal=heavyLoadAttitude(1500, 3, 4, 2);
+  close(Math.hypot(diagonal.roll, diagonal.pitch), 0.07);
+});

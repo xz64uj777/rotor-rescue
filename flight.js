@@ -1,5 +1,5 @@
 import {rescueCheckpointValid} from './rescue-checkpoint.mjs';
-import {loadTension,loadedSling,rigRating,hoverReaction,cableReaction,relativeVerticalSpeed} from './sling-dynamics.mjs';
+import {loadTension,loadedSling,rigRating,hoverReaction,cableReaction,heavyLoadAttitude,relativeVerticalSpeed} from './sling-dynamics.mjs';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=rotor85';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
@@ -473,6 +473,11 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  let waterLoaded=false,drops=0,dropFx=0;const requiredDrops=2;
  const spray=new T.Group();scene.add(spray);if(fireMission){for(let j=0;j<36;j++){const d=mesh(orb,0x8ed9eb,0,0,0,spray);d.scale.set(.12,.35,.12)}spray.visible=false}
  const fireVisuals=[];if(fireMission){for(const [i,p] of fireZones.entries()){const g=height(p.x,p.z),flameGroup=new T.Group(),smokeGroup=new T.Group();scene.add(flameGroup,smokeGroup);flameGroup.position.set(p.x,g,p.z);for(let j=0;j<15;j++){const fx=(rand()-.5)*32,fz=(rand()-.5)*28,fh=2+rand()*5;const m=mesh(new T.ConeGeometry(.9+rand(),fh,7),j%2?0xffa329:0xf34615,fx,fh*.5+height(p.x+fx,p.z+fz)-g,fz,flameGroup);m.material=new T.MeshBasicMaterial({color:j%2?0xffa329:0xf34615});}if(cloudTex)for(let j=0;j<10;j++){const m=new T.SpriteMaterial({map:cloudTex,color:0x4b4944,transparent:true,opacity:.45,depthWrite:false}),sp=new T.Sprite(m);sp.userData={x:(vr()-.5)*24,z:(vr()-.5)*19,phase:vr()};smokeGroup.add(sp);}const geo=new T.PlaneGeometry(56,56,14,14);geo.rotateX(-Math.PI/2);const ap=geo.attributes.position;for(let j=0;j<ap.count;j++)ap.setY(j,height(p.x+ap.getX(j),p.z+ap.getZ(j))+.075);geo.computeVertexNormals();const scar=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x322920,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));scar.position.set(p.x,0,p.z);scene.add(scar);const asset=new T.Group();scene.add(asset);if(p.asset){const ax=p.x+39,az=p.z+14,ag=height(ax,az);asset.position.set(ax,ag,az);box(i===3?0xdecf8b:0xc5ad8a,0,2,0,7,4,5,asset);box(0x754c38,0,4.2,0,7.5,.5,5.5,asset);if(i===3){for(let j=0;j<3;j++){box(0xe8a42e,-3+j*2,.8,4,.55,1.4,.45,asset);ell(0xf0d4ad,-3+j*2,1.75,4,.25,.25,.25,asset);}}}fireVisuals.push({flameGroup,smokeGroup,scar,asset});}}
+ // Rock the visible airframe around the flight origin. Pilot attitude and the
+ // simulated hoist stay independent of this small, tension-driven rotation.
+ const slingAirframe=new T.Group();
+ if(truckMission){slingAirframe.add(...craft.children.slice());craft.add(slingAirframe);}
+
  const bucket=new T.Group();craft.add(bucket);if(fireMission){tube(bucket,[0,-.8,0],[0,-2.4,0],.035,black);mesh(new T.CylinderGeometry(.42,.65,.8,12),0xe96c26,0,-2.75,0,bucket);bucket.visible=false}
  function currentAirliftPhase(){if(!truckMission)return null;if(offshore)return [{marker:'Shore staging yard',action:'Attach equipment',radio:'Dispatch: collect the equipment at the shore staging yard.'},{marker:'Offshore platform',action:'Release equipment',radio:'Dispatch: lower the equipment onto the yellow offshore platform circle.'},{marker:'Moving supply ship',action:'Land on ship',returning:true,radio:'Dispatch: delivery confirmed. Match the moving ship and land on its marked deck.'}][offshoreStage];if(roofMission)return {...roofState,returning:roofState.phase==='return'};return airliftPhase({mission:id,stage:industrialStage,aboard,depotDelivered})}
  function objective(){if(fireMission)return fire.done?{x:0,z:0}:waterLoaded?fireZones[fireSelected]:fireLakes[lakeSelected];if(nightSearch&&midnight.phase!=='search')return midnight.phase==='transfer'&&midnight.critical?midnightHospital:{x:0,z:0};if(maydayMission&&rescue.phase==='pickup')return target;if(recoveryMission)return aboard?{x:0,z:0}:target;if(recoveringAircraft)return {x:0,z:0};if(rescueMission)return broadSearch()?searchArea():rescueDestination(rescue);if(cableMission)return carried>=stops.length?{x:0,z:0}:target;if(offshore)return offshoreStage===0?target:offshoreStage===1?platform:ship;if(roofMission)return roofState.destination;if(timber)return delivered===2?{x:0,z:0}:aboard?camp:target;const phase=currentAirliftPhase();if(phase)return airliftDestination(phase,{target,depot,plant,pumpSite,pumpDrop,base:{x:0,z:0}});return whiteout?(missionStage===0?ridgePass:missionStage===2?aidStation:missionStage===4?{x:0,z:0}:target):fireMission&&!waterLoaded&&!aboard?waterSource:nightSearch&&!located&&!aboard?searchZone():target}
@@ -913,6 +918,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const edgeTime=Math.min(vx>0?(world.maxX-x)/vx:vx<0?(world.minX-x)/vx:Infinity,vz>0?(world.maxZ-z)/vz:vz<0?(world.minZ-z)/vz:Infinity);
  boundaryCue.textContent=moving&&edgeTime<6?'Map boundary ahead · Turn back':'';
  if(moving&&!suspendedCargo){vx+=Math.cos(windAngle)*gust*dt*3*assist.wind;vz+=Math.sin(windAngle)*gust*dt*3*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
+ let slingPullX=0,slingPullZ=0;
  if(suspendedCargo){
   const drift=Math.min(4,gust)*motion.brakingBlend*assist.wind;
   vx+=Math.cos(windAngle)*drift;
@@ -925,7 +931,14 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
    const pull=precisionHover?hoverReaction(swing,slingLength,loadKg,air[2]):
     cableReaction(swing,slingLength,loadKg,air[2],(vx-previousVx)/dt,(vz-previousVz)/dt,(vy-previousVy)/dt,cableRate);
    vx+=pull.x*dt;vy+=pull.y*dt;vz+=pull.z*dt;
+   slingPullX=pull.x;slingPullZ=pull.z;
   }
+ }
+ if(truckMission){
+  const tilt=heavyLoadAttitude(loadKg,slingPullX,slingPullZ,craft.rotation.y);
+  const settle=1-Math.exp(-4*dt);
+  slingAirframe.rotation.x+=(tilt.pitch-slingAirframe.rotation.x)*settle;
+  slingAirframe.rotation.z+=(tilt.roll-slingAirframe.rotation.z)*settle;
  }
  if(aboard&&truckMission&&!slingLifted&&!industrial){vx=0;vz=0}
  if(suspendedCargo){

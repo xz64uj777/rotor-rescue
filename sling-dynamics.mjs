@@ -84,3 +84,11 @@ export function cableReaction(q, length, mass, capacity, ax, az, ay, reelRate = 
   const scale = 3 / Math.max(3, Math.hypot(x, y, z));
   return {x: x * scale, y: y * scale, z: z * scale};
 }
+
+// A sideways pull below the center of mass tips the belly toward the cable.
+export function heavyLoadAttitude(mass, pullX, pullZ, heading) {
+  const heavy = Math.max(0, Math.min(1, (mass - 350) / 400));
+  const gain = heavy * Math.min(0.14, 0.07 / Math.max(0.001, Math.hypot(pullX, pullZ)));
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  return {roll: (pullX*cos - pullZ*sin)*gain, pitch: -(pullX*sin + pullZ*cos)*gain};
+}
