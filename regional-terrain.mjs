@@ -34,10 +34,20 @@ export function regionalHeight(region,x,z,original){
 // Match PlaneGeometry triangles. At shared edges the adjoining tile uses the
 // same subdivision along the shared axis: no T-junctions or collision gaps.
 export function terrainHeight(x,z,raw,expanded=false,legacyStep=4){
- const cell=v=>{const step=expanded?(v< -640||v>=640?16:4):legacyStep,start=Math.floor(v/step)*step;return {start,step,t:(v-start)/step};};
- const a=cell(x),b=cell(z),u=a.t,v=b.t;
- const h00=raw(a.start,b.start),h10=raw(a.start+a.step,b.start),h01=raw(a.start,b.start+b.step),h11=raw(a.start+a.step,b.start+b.step);
- return u+v<=1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);
+ const sx=expanded?(x< -640||x>=640?16:4):legacyStep;
+ const sz=expanded?(z< -640||z>=640?16:4):legacyStep;
+ const x0=Math.floor(x/sx)*sx,z0=Math.floor(z/sz)*sz;
+ const u=(x-x0)/sx,v=(z-z0)/sz;
+ // Mesh vertices need one sample. Interior points only use their containing triangle.
+ if(u+v<=1){
+  const h00=raw(x0,z0);
+  if(u===0&&v===0)return h00;
+  const dx=u===0?0:(raw(x0+sx,z0)-h00)*u;
+  const dz=v===0?0:(raw(x0,z0+sz)-h00)*v;
+  return h00+dx+dz;
+ }
+ const h11=raw(x0+sx,z0+sz);
+ return h11+(raw(x0,z0+sz)-h11)*(1-u)+(raw(x0+sx,z0)-h11)*(1-v);
 }
 export function outerTiles(){
  const ranges=[[-1280,-640,16],[-640,640,4],[640,1280,16]],tiles=[];
