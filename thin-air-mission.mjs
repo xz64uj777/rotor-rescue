@@ -1,16 +1,19 @@
 import {thinAirRoute} from './thin-air-physics.mjs?v=20k1';
-export const thinAirSites=Object.freeze({"lower":{"x":-408,"z":-208,"height":266.7},"camp":{"x":552,"z":-648,"height":533.4},"upper":{"x":-224,"z":-800,"height":1133.856},"base":{"x":0,"z":0}});
+export const thinAirPeak=Object.freeze({"x":0,"z":-680});
+function mountainRadius(angle){return 1+.13*Math.cos(5*angle)+.055*Math.sin(9*angle)+.035*Math.cos(13*angle);}
+function mountainSite(angle,height){const r=1-Math.pow((height+.5)/(thinAirRoute.summit+.5),1/1.38),d=r*mountainRadius(angle);return {x:thinAirPeak.x+1050*d*Math.cos(angle),z:thinAirPeak.z+650*d*Math.sin(angle),height};}
+export const thinAirSites=Object.freeze({lower:Object.freeze(mountainSite(2.15,266.7)),camp:Object.freeze(mountainSite(.32,thinAirRoute.highCamp)),upper:Object.freeze(mountainSite(Math.PI,thinAirRoute.ledge)),base:Object.freeze({x:0,z:0})});
 export function thinAirTerrain(x,z,basePad){
  const smooth=(d,a,b)=>{const t=Math.max(0,Math.min(1,(d-a)/(b-a)));return t*t*(3-2*t);};
- const dx=x,dz=z+700,r=Math.hypot(dx/650,dz/500);
- const profile=Math.exp(-r*r)*(1-smooth(r,1.3,2.25));
- const ridges=(22*Math.sin(dx*.008+dz*.006)+16*Math.cos(dx*.012-dz*.008)+10*Math.sin(dz*.025))*smooth(r,.05,.3);
- let h=basePad-.5+(thinAirRoute.summit+.5+ridges)*profile;
- h=basePad-.5+(h-basePad+.5)*smooth(Math.hypot(x,z),32,150);
- for(const [p,flat,edge] of [[thinAirSites.lower,16,72],[thinAirSites.camp,24,90],[thinAirSites.upper,12,64]]){
- const w=1-smooth(Math.hypot(x-p.x,z-p.z),flat,edge);h=h*(1-w)+(basePad+p.height)*w;
+ const dx=(x-thinAirPeak.x)/1050,dz=(z-thinAirPeak.z)/650,angle=Math.atan2(dz,dx),r=Math.hypot(dx,dz)/mountainRadius(angle);
+ let relief=-.5+(thinAirRoute.summit+.5)*Math.pow(Math.max(0,1-r),1.38);
+ relief=-.5+(relief+.5)*smooth(Math.hypot(x,z),32,112);
+ // These shelves are cut into the natural slope at its own contour elevation,
+ // rather than adding individual mounds to the terrain.
+ for(const [p,flat,edge] of [[thinAirSites.lower,16,62],[thinAirSites.camp,24,84],[thinAirSites.upper,13,47]]){
+ const w=1-smooth(Math.hypot(x-p.x,z-p.z),flat,edge);relief=relief*(1-w)+p.height*w;
  }
- return h;
+ return basePad+relief;
 }
 export function thinAirState(){return {phase:'lower',safe:0};}
 export function thinAirAdvance(state,event){
