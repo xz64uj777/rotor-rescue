@@ -1,4 +1,4 @@
-import {thinAirRoute} from './thin-air-physics.mjs?v=20k3';
+import {thinAirRoute} from './thin-air-physics.mjs?v=20k4';
 export const thinAirPeak=Object.freeze({"x":0,"z":-680});
 function mountainRadius(angle){return 1+.13*Math.cos(5*angle)+.055*Math.sin(9*angle)+.035*Math.cos(13*angle);}
 function mountainSite(angle,height){const r=1-Math.pow((height+.5)/(thinAirRoute.summit+.5),1/1.38),d=r*mountainRadius(angle);return {x:thinAirPeak.x+1250*d*Math.cos(angle),z:thinAirPeak.z+720*d*Math.sin(angle),height};}

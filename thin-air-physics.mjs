@@ -1,6 +1,6 @@
 // Thin Air only: terrain relief uses 1:4 vertical compression to keep sortie duration playable.
 // Actual MSL elevation is 5,000 ft plus four times the world-relative height.
-export const thinAirRoute=Object.freeze({"baseElevationFt":5000,"worldScale":4,"highCamp":419.1,"ledge":876.3,"loadedCeiling":800.1,"emptyCeiling":1143,"passengerCeiling":874.014,"pickupMin":880.3,"pickupMax":884.3,"summit":1295.4});
+export const thinAirRoute=Object.freeze({"baseElevationFt":5000,"worldScale":4,"highCamp":533.4,"ledge":1133.856,"loadedCeiling":952.5,"emptyCeiling":1143,"passengerCeiling":1131.5700000000002,"pickupMin":1137.856,"pickupMax":1141.856,"summit":1295.4});
 export function thinAirElevationFt(height){return Math.round(thinAirRoute.baseElevationFt+height*thinAirRoute.worldScale/.3048);}
 export function thinAirFlight({height,verticalSpeed,thrust,supplies,passenger}){
  const ceiling=thinAirRoute.emptyCeiling-(supplies?thinAirRoute.emptyCeiling-thinAirRoute.loadedCeiling:0)-(passenger?thinAirRoute.emptyCeiling-thinAirRoute.passengerCeiling:0);
