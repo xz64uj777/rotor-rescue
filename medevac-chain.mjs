@@ -143,8 +143,9 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
 
   if (state.phase === 'return') {
     if (!base) return { state, complete: false, transferred: false };
-    // Empty return after skip, or deliver optional patient at base.
-    if (state.onboard > 0 && state.optionalDone) {
+    // Deliver optional patient at base, or complete empty stand-down after skip.
+    if (state.onboard > 0) {
+      if (!state.optionalDone) return { state, complete: false, transferred: false };
       return {
         state: {
           ...state,
@@ -156,7 +157,7 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
         transferred: true
       };
     }
-    return { state, complete: state.onboard === 0, transferred: false };
+    return { state, complete: true, transferred: false };
   }
 
   return { state, complete: false, transferred: false };
