@@ -84,7 +84,6 @@ export function medevacPickup(state) {
   };
   if (state.phase === 'pickupA') return { ...next, phase: 'hospital' };
   if (state.phase === 'pickupB') return { ...next, phase: 'clinic' };
-  // optionalC
   return { ...next, optionalDone: true, phase: 'return' };
 }
 
@@ -100,10 +99,6 @@ export function medevacCriticalTick(state, dt) {
 }
 
 export function medevacLanding(state, { hospital = false, clinic = false, base = false, sinkRate = 0 }) {
-  if (state.phase === 'return') {
-    return { state, complete: base && state.onboard === 0, transferred: false };
-  }
-
   if (state.phase === 'hospital') {
     if (!hospital || state.onboard <= 0 || state.critical <= 0) {
       return { state, complete: false, transferred: false };
@@ -146,20 +141,22 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
     };
   }
 
-  // optional patient still aboard → must reach base (treated as delivered on base landing)
-  if (state.phase === 'return' || (base && state.onboard > 0 && state.optionalDone)) {
+  if (state.phase === 'return') {
     if (!base) return { state, complete: false, transferred: false };
-    return {
-      state: {
-        ...state,
-        delivered: state.delivered + state.onboard,
-        onboard: 0,
-        medicalPay: state.medicalPay + (state.optionalDone ? 200 : 0),
-        phase: 'return'
-      },
-      complete: true,
-      transferred: true
-    };
+    // Empty return after skip, or deliver optional patient at base.
+    if (state.onboard > 0 && state.optionalDone) {
+      return {
+        state: {
+          ...state,
+          delivered: state.delivered + state.onboard,
+          onboard: 0,
+          medicalPay: state.medicalPay + 200
+        },
+        complete: true,
+        transferred: true
+      };
+    }
+    return { state, complete: state.onboard === 0, transferred: false };
   }
 
   return { state, complete: false, transferred: false };
