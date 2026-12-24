@@ -96,3 +96,43 @@
 .sink-gauge:empty{display:none}
 .action-cue,.boundary-cue{display:block;max-width:18ch;padding:3px 6px;background:#14292bea;color:#ffe5a0;font-size:11px;line-height:1.25;pointer-events:none}
 .action-cue:empty,.boundary-cue:empty{display:none}
+
+/* Rescue chase instruments: leave the sightline above the rotor clear. */
+#flight .flight-readouts > div:nth-child(-n+2) {
+ position: fixed;
+ top: 33%;
+ left: max(10px, env(safe-area-inset-left));
+ display: grid;
+ gap: 2px;
+ padding: 4px 9px;
+ min-width: 58px;
+ background: linear-gradient(90deg, #0a262bd9, #0a262b69);
+ border: 0;
+ border-inline-start: 2px solid #a7efd7;
+ border-radius: 0 5px 5px 0;
+ color: #d6ffed;
+ text-shadow: 0 1px 3px #09231f;
+}
+#flight .flight-readouts > div:nth-child(2) {
+ left: auto;
+ right: max(10px, env(safe-area-inset-right));
+ text-align: right;
+ border-inline: 0 solid #a7efd7;
+ border-inline-end-width: 2px;
+ border-radius: 5px 0 0 5px;
+ background: linear-gradient(270deg, #0a262bd9, #0a262b69);
+}
+#flight .flight-readouts > div:nth-child(-n+2)::before {
+ content: '';
+ position: absolute;
+ inset-block: -12px;
+ width: 6px;
+ inset-inline-start: -7px;
+ background: repeating-linear-gradient(to bottom, #b2efd9 0 1px, transparent 1px 10px);
+ background-position-y: var(--scale-offset,0px);
+}
+#flight .flight-readouts > div:nth-child(2)::before { inset-inline-start: auto; inset-inline-end: -7px; }
+#flight .flight-readouts > div:nth-child(-n+2) strong {font-size: clamp(17px,2.3vw,24px);}
+@media (max-height:520px) {
+ #flight .flight-readouts > div:nth-child(-n+2) {top:26%;padding:2px 6px;}
+}
