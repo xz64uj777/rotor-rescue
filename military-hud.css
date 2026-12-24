@@ -1,0 +1,191 @@
+/* Military / Marina-style HUD overlay for test/military-marina-hud branch */
+#flight.military-hud .flight-readouts,
+#flight.military-hud .hud > div:first-child,
+#flight.military-hud #instruments {
+  opacity: 0.35;
+}
+
+#mil-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  color: #7CFF7C;
+  font-family: "Courier New", Consolas, monospace;
+  font-weight: 700;
+  text-shadow: 0 0 4px #003300, 0 0 1px #000;
+  letter-spacing: 0.5px;
+}
+
+/* Circular compass top-left */
+#mil-compass {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  width: 92px;
+  height: 92px;
+  border: 2px solid #7CFF7C;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, #001a00cc 40%, #002200aa 100%);
+  box-shadow: 0 0 12px #00ff0040 inset;
+}
+#mil-compass-rose {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  transition: transform 0.08s linear;
+}
+#mil-compass-rose span {
+  position: absolute;
+  font-size: 11px;
+  line-height: 1;
+}
+#mil-compass-rose .n { top: 2px; left: 50%; transform: translateX(-50%); }
+#mil-compass-rose .e { right: 4px; top: 50%; transform: translateY(-50%); }
+#mil-compass-rose .s { bottom: 2px; left: 50%; transform: translateX(-50%); }
+#mil-compass-rose .w { left: 4px; top: 50%; transform: translateY(-50%); }
+#mil-compass-needle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 38px;
+  margin-left: -1px;
+  margin-top: -38px;
+  background: linear-gradient(#ff4444 0 55%, #7CFF7C 55% 100%);
+  transform-origin: bottom center;
+}
+#mil-hdg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+  background: #001a00ee;
+  padding: 1px 4px;
+  border: 1px solid #7CFF7C88;
+}
+
+/* Top status strip */
+#mil-top {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: 110px;
+  right: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  align-items: center;
+}
+#mil-top .bar {
+  display: inline-block;
+  width: 48px;
+  height: 6px;
+  background: #003300;
+  border: 1px solid #7CFF7C88;
+  vertical-align: middle;
+  position: relative;
+}
+#mil-top .bar > i {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  background: #7CFF7C;
+}
+
+/* Vertical altitude tape (right) */
+#mil-alt-tape {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  top: 22%;
+  bottom: 28%;
+  width: 54px;
+  border: 1px solid #7CFF7C99;
+  background: #001400cc;
+  overflow: hidden;
+}
+#mil-alt-scale {
+  position: absolute;
+  left: 0; right: 0;
+  transition: transform 0.06s linear;
+}
+#mil-alt-scale div {
+  height: 28px;
+  border-bottom: 1px solid #7CFF7C44;
+  font-size: 11px;
+  padding-left: 4px;
+  line-height: 28px;
+}
+#mil-alt-bug {
+  position: absolute;
+  left: 0; right: 0;
+  top: 50%;
+  height: 22px;
+  margin-top: -11px;
+  border: 1px solid #7CFF7C;
+  background: #003000ee;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+/* Left speed / height stack */
+#mil-left {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  top: 38%;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+#mil-left strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1;
+}
+#mil-left span {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+/* Center reticle */
+#mil-reticle {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 1px solid #7CFF7C88;
+  border-radius: 50%;
+}
+#mil-reticle:before,
+#mil-reticle:after {
+  content: "";
+  position: absolute;
+  background: #7CFF7C;
+}
+#mil-reticle:before {
+  left: 50%; top: 6px; bottom: 6px;
+  width: 1px; margin-left: -0.5px;
+}
+#mil-reticle:after {
+  top: 50%; left: 6px; right: 6px;
+  height: 1px; margin-top: -0.5px;
+}
+#mil-reticle i {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 6px; height: 6px;
+  margin: -3px 0 0 -3px;
+  border: 1px solid #7CFF7C;
+  border-radius: 50%;
+}
+
+@media (max-width: 560px) {
+  #mil-compass { width: 78px; height: 78px; }
+  #mil-top { left: 92px; font-size: 11px; }
+  #mil-alt-tape { width: 46px; }
+  #mil-left strong { font-size: 18px; }
+}
