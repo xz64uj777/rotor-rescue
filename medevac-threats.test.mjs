@@ -6,32 +6,32 @@ import {contractSettlement} from './airlift-missions.mjs';
 import {floodProfile} from './middle-rescues.mjs';
 import {migrateFleetCare,applyFlightWear} from './fleet-care.mjs';
 
-const [hot,corridor]=medevacThreatZones;
+const [ridge,hospitalRun]=medevacThreatZones;
 const step=(q,zone,phase,overrides={})=>medevacThreatStep(q,{phase,x:zone.x,z:zone.z,aboveGround:0,dt:10,...overrides});
 
 test('only pickup A and hospital transit have active threats',()=>{
- assert.deepEqual(activeMedevacThreats('pickupA'),[hot]);
- assert.deepEqual(activeMedevacThreats('hospital'),[hot,corridor]);
+ assert.deepEqual(activeMedevacThreats('pickupA'),[ridge]);
+ assert.deepEqual(activeMedevacThreats('hospital'),[ridge,hospitalRun]);
  for(const phase of ['pickupB','clinic','optionalC','return'])assert.equal(activeMedevacThreats(phase).length,0);
 });
 test('exposure accumulates damage and fuel only inside an active circle',()=>{
- const q=medevacThreatState(),r=step(q,hot,'pickupA');
- assert.equal(r.state.damage,8);
- assert.equal(r.fuelLoss,5.5);
+ const q=medevacThreatState(),r=step(q,ridge,'pickupA');
+ assert.equal(r.state.damage,7.5);
+ assert.equal(r.fuelLoss,5);
  assert.equal(r.state.exposure,10);
  assert.equal(q.damage,0);
- for(const options of [{x:hot.x+hot.radius},{aboveGround:hot.ceiling},{dt:0},{dt:-1},{dt:NaN}]){
-  const out=step(q,hot,'pickupA',options);assert.deepEqual(out.state,q);assert.equal(out.fuelLoss,0);
+ for(const options of [{x:ridge.x+ridge.radius},{aboveGround:ridge.ceiling},{dt:0},{dt:-1},{dt:NaN}]){
+  const out=step(q,ridge,'pickupA',options);assert.deepEqual(out.state,q);assert.equal(out.fuelLoss,0);
  }
- assert.deepEqual(step(q,corridor,'pickupA').state,q);
- assert.deepEqual(step(r.state,hot,'pickupB').state,r.state);
- assert.ok(step(q,corridor,'hospital').state.damage>0);
+ assert.deepEqual(step(q,hospitalRun,'pickupA').state,q);
+ assert.deepEqual(step(r.state,ridge,'pickupB').state,r.state);
+ assert.ok(step(q,hospitalRun,'hospital').state.damage>0);
 });
 test('difficulty changes light pressure, damage clamps and can disable aircraft',()=>{
  const q=medevacThreatState();
- assert.ok(step(q,hot,'pickupA',{difficulty:'Casual'}).state.damage<step(q,hot,'pickupA').state.damage);
- assert.ok(step(q,hot,'pickupA',{difficulty:'Simulation'}).state.damage>step(q,hot,'pickupA').state.damage);
- const r=step({...q,damage:99},hot,'pickupA');assert.equal(r.state.damage,100);assert.equal(r.disabled,true);
+ assert.ok(step(q,ridge,'pickupA',{difficulty:'Casual'}).state.damage<step(q,ridge,'pickupA').state.damage);
+ assert.ok(step(q,ridge,'pickupA',{difficulty:'Simulation'}).state.damage>step(q,ridge,'pickupA').state.damage);
+ const r=step({...q,damage:99},ridge,'pickupA');assert.equal(r.state.damage,100);assert.equal(r.disabled,true);
 });
 test('craft seven cabin, old saves and mission-specific damage wear',()=>{
  assert.deepEqual(floodProfile(7,480),{capacity:4,stretchers:2,seated:2,medevac:true});
