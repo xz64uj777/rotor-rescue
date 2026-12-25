@@ -1,6 +1,6 @@
 // Night Medevac Chain — sequential short hops, no long search.
 // Patients are pre-located. Challenge is route, fuel, night ops, and gentle transfers.
-// Combat / threats and a dedicated craft land in later steps on this branch.
+// Threat exposure lives in medevac-threats.mjs.
 
 export const medevacHospital = Object.freeze({ x: 145, z: -85, name: 'Field hospital' });
 export const medevacClinic = Object.freeze({ x: -90, z: 95, name: 'Coastal clinic' });
@@ -26,6 +26,7 @@ export function medevacState(profile = {}) {
   const capacity = Math.max(1, Math.min(2, profile.capacity ?? 2));
   return {
     phase: 'pickupA',
+    completed: false,
     delivered: 0,
     onboard: 0,
     critical: 0,
@@ -115,7 +116,8 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
         critical: 0,
         medicalPay: state.medicalPay + pay,
         criticalBonus: fast,
-        phase: 'pickupB'
+        phase: 'pickupB',
+        rough: 0
       },
       complete: false,
       transferred: true
@@ -134,7 +136,8 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
         delivered: state.delivered + state.onboard,
         onboard: 0,
         medicalPay: state.medicalPay + pay,
-        phase: 'optionalC'
+        phase: 'optionalC',
+        rough: 0
       },
       complete: false,
       transferred: true
@@ -142,7 +145,7 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
   }
 
   if (state.phase === 'return') {
-    if (!base) return { state, complete: false, transferred: false };
+    if (state.completed || state.delivered < 2 || !base) return { state, complete: false, transferred: false };
     // Deliver optional patient at base, or complete empty stand-down after skip.
     if (state.onboard > 0) {
       if (!state.optionalDone) return { state, complete: false, transferred: false };
@@ -151,20 +154,21 @@ export function medevacLanding(state, { hospital = false, clinic = false, base =
           ...state,
           delivered: state.delivered + state.onboard,
           onboard: 0,
-          medicalPay: state.medicalPay + 200
+          medicalPay: state.medicalPay + 200,
+          completed: true
         },
         complete: true,
         transferred: true
       };
     }
-    return { state, complete: true, transferred: false };
+    return { state: { ...state, completed: true }, complete: true, transferred: false };
   }
 
   return { state, complete: false, transferred: false };
 }
 
 export function medevacPayout(state, { baseContract = 2200, difficultyReward = 1 } = {}) {
-  if (state.delivered < 2) {
+  if (!state.completed || state.delivered < 2) {
     return { base: 0, medical: 0, optional: 0, criticalBonus: 0, difficulty: 0, total: 0 };
   }
   const base = baseContract;
