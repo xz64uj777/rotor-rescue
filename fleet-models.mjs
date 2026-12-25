@@ -36,6 +36,8 @@ export function fleetAirframe(T,craft,details,id,h){
   case 4:return buildSkycrane(T,craft,details,h);
   case 5:return buildRaven(T,craft,details,h,'raven');
   case 6:{const fan=buildRaven(T,craft,details,h,'h145');craft.scale.set(1.05,1,1.08);return fan;}
+  // Lifeline ME-9: dedicated medevac airframe (H145 family geometry, medical livery scale)
+  case 7:{const med=buildRaven(T,craft,details,h,'h145');craft.scale.set(1.02,1.02,1.05);return med;}
   default:throw Error('Unsupported fleet aircraft '+id);
  }
 }
