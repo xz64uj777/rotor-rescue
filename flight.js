@@ -1,7 +1,8 @@
 import {hookCameraAvailable,cycleCameraView,restoreFlightView} from './hook-camera.mjs';
+import {buildMedevacHospital,buildMedevacClinic} from './medevac-sites.mjs';
 import {medevacPads,medevacHospital,medevacClinic,medevacState,medevacObjective,medevacCanPickup,medevacPickup,medevacSkipOptional,medevacCriticalTick,medevacLanding,medevacPayout,medevacGuidance} from './medevac-chain.mjs';
 import {medevacThreatState,medevacThreatStep,medevacDamagePerformance} from './medevac-threats.mjs?v=medevac-intel1';
-import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=me9-test1';
+import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=medevac-polish2';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
 import {midnightHospital,midnightState,midnightPickup,midnightDepart,midnightLanding} from './midnight-rescue.mjs?v=rotor64';
@@ -355,10 +356,12 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   for(const p of medevacSites){
    const g=height(p.x,p.z),transfer=p===medevacHospital||p===medevacClinic;
    const pad=mesh(new T.RingGeometry(6.6,7,40),transfer?0xe6f6f3:0xffd58c,p.x,g+.1,p.z);pad.rotation.x=-Math.PI/2;pad.material=new T.MeshBasicMaterial({color:transfer?0xb6fff2:0xffcd76,side:T.DoubleSide});
-   if(transfer){for(const dx of [-1.7,1.7])box(0xffffff,p.x+dx,g+.08,p.z,.5,.04,4);box(0xffffff,p.x,g+.08,p.z,3.5,.04,.5);}
+   if(transfer){const apron=mesh(new T.CircleGeometry(7.45,40),0x3d5052,p.x,g+.045,p.z);apron.rotation.x=-Math.PI/2;const marking=new T.MeshBasicMaterial({color:0xf4fff7});for(const dx of [-1.7,1.7])box(0xffffff,p.x+dx,g+.08,p.z,.5,.04,4).material=marking;box(0xffffff,p.x,g+.08,p.z,3.5,.04,.5).material=marking;}
    for(let i=0;i<8;i++){const angle=i*Math.PI/4;const lamp=ell(0xffdfa0,p.x+Math.cos(angle)*7.3,g+.22,p.z+Math.sin(angle)*7.3,.15,.15,.15);lamp.material=new T.MeshBasicMaterial({color:transfer?0xb6fff2:0xffcd76});}
   }
-
+  const siteHelpers={scene,box,tube,height};
+  buildMedevacHospital(T,siteHelpers,medevacHospital);
+  buildMedevacClinic(T,siteHelpers,medevacClinic);
  }
  if(rescueMission||nightSearch){
  const h=nightSearch?midnightHospital:rescueHospital,g=height(h.x,h.z);

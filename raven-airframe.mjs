@@ -10,17 +10,17 @@ export const ravenSections=[
 export const h145Sections=[[-2.48,0.028,0.045,-0.30],[-2.37,0.42,0.23,-0.24],[-2.15,0.82,0.49,-0.14],[-1.82,1.07,0.75,0.015],[-1.47,1.23,0.89,0.04],[-1.02,1.31,0.96,0.03],[-0.52,1.36,0.995,0.015],[0.25,1.37,1,0.015],[1.05,1.36,0.99,0.02],[1.65,1.27,0.94,0.06],[2.03,1.02,0.79,0.1],[2.32,0.72,0.58,0.15],[2.48,0.38,0.35,0.22],[2.56,0.025,0.035,0.3]];
 const mix=(a,b,t)=>a+(b-a)*t;
 export function ravenSurface(z,angle,offset=0,variant='raven'){
- const q=variant==='h145'?h145Sections:ravenSections;let i=0;
+ const h145=variant==='h145'||variant==='me9',q=h145?h145Sections:ravenSections;let i=0;
  while(i<q.length-2&&z>q[i+1][0])i++;
  const a=q[i],b=q[i+1],t=Math.max(0,Math.min(1,(z-a[0])/(b[0]-a[0])));
  const w=mix(a[1],b[1],t),h=mix(a[2],b[2],t),cy=mix(a[3],b[3],t);
  // Rounded cabin cross-section, with slightly flatter doors than a pure ellipse.
- const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),variant==='h145'?.52:.64);
+ const shape=v=>Math.sign(v)*Math.pow(Math.abs(v),h145?.52:.64);
  return [(w+offset)*shape(Math.cos(angle))*(1-.11*Math.max(0,Math.sin(angle))),cy+(h+offset)*shape(Math.sin(angle)),z];
 }
 export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='raven'){
- const h145=variant==='h145',sampleCabin=(z,angle,offset=0)=>ravenSurface(z,angle,offset,variant);
- const orange=h145?0xc82e32:0xe76019,cream=h145?0xf3f5f2:0xf1eee1,dark=0x252d31,metal=0x8b9293;
+ const medevac=variant==='me9',h145=medevac||variant==='h145',sampleCabin=(z,angle,offset=0)=>ravenSurface(z,angle,offset,variant);
+ const orange=medevac?0xd82734:h145?0xc82e32:0xe76019,cream=medevac?0xf7faf9:h145?0xf3f5f2:0xf1eee1,dark=0x252d31,metal=0x8b9293;
  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.13,side:T.DoubleSide});
  const glazing=new T.MeshStandardMaterial({color:0x203744,metalness:.38,roughness:.15,side:T.DoubleSide});
  const gasket=new T.MeshStandardMaterial({color:0x222b2e,roughness:.82,side:T.DoubleSide});
@@ -43,6 +43,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   const [x,y,z]=p;
   const nose=z<-.94-y*.83;
   const aftStripe=z>1.86-y*.73&&z<2.20-y*.73;
+  if(medevac){const lowerBelt=y<-.48&&y>-.83,redNose=z< -1.65-y*.45&&y<.18,tailStripe=z>1.55+y*.6&&z<1.94+y*.6;return lowerBelt||redNose||tailStripe?orange:cream;}
   return h145?(y>.74||z<-.95-y*.62||z>1.65-y*.55&&z<2.12-y*.55?orange:cream):(nose||aftStripe||y>.73?orange:cream);
  });
  function panel(side,z0,z1,a0,a1,material,offset=.025){
@@ -97,9 +98,9 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
  // Sculpted upper engine cowling, paired intakes and metal exhaust outlets.
  // Sculpted, squared engine deck instead of overlapping bubble meshes.
  const deck=[[-1.20,.24,.09,.91],[-.85,.70,.23,1.03],[-.32,.91,.29,1.07],[.48,1.03,.29,1.05],[1.29,.94,.25,1.01],[1.85,.54,.15,.93]];
- surface(32,32,(u,v)=>{const z=mix(-1.2,1.85,u);let i=0;while(i<deck.length-2&&z>deck[i+1][0])i++;const a=deck[i],b=deck[i+1],t=(z-a[0])/(b[0]-a[0]),ang=v*2*Math.PI,sh=n=>Math.sign(n)*Math.pow(Math.abs(n),.65);return [mix(a[1],b[1],t)*sh(Math.cos(ang)),mix(a[3],b[3],t)+mix(a[2],b[2],t)*sh(Math.sin(ang)),z];},paint,craft,()=>orange);
+ surface(32,32,(u,v)=>{const z=mix(-1.2,1.85,u);let i=0;while(i<deck.length-2&&z>deck[i+1][0])i++;const a=deck[i],b=deck[i+1],t=(z-a[0])/(b[0]-a[0]),ang=v*2*Math.PI,sh=n=>Math.sign(n)*Math.pow(Math.abs(n),.65);return [mix(a[1],b[1],t)*sh(Math.cos(ang)),mix(a[3],b[3],t)+mix(a[2],b[2],t)*sh(Math.sin(ang)),z];},paint,craft,()=>medevac?cream:orange);
  for(const side of [-1,1]){
-  ell(orange,side*.64,1.01,.67,.42,.28,1.28,craft);
+  ell(medevac?cream:orange,side*.64,1.01,.67,.42,.28,1.28,craft);
   ell(dark,side*.76,1.04,-.44,.31,.26,.16,craft);
   ell(metal,side*.76,1.04,-.49,.29,.23,.10,craft);
   ell(0x182227,side*.76,1.04,-.55,.24,.18,.09,craft);
@@ -113,7 +114,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   const z=mix(1.85,4.66,u);let i=0;while(i<boom.length-2&&z>boom[i+1][0])i++;
   const a=boom[i],b=boom[i+1],t=(z-a[0])/(b[0]-a[0]),ang=v*2*Math.PI;
   return [mix(a[1],b[1],t)*Math.cos(ang),mix(a[3],b[3],t)+mix(a[2],b[2],t)*Math.sin(ang),z];
- },paint,craft,()=>orange);
+ },paint,craft,(_,u)=>medevac&&u<.72?cream:orange);
  const ductY=.67,ductZ=4.69;
  if(h145){
   // Rear clamshell door split and hinge line follow the curved cabin surface.
@@ -161,7 +162,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
   const ctx=canvas.getContext('2d');
   if(ctx){
-   ctx.clearRect(0,0,512,128);ctx.fillStyle='#283b43';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText('ROTOR RESCUE',256,53);ctx.font='bold 34px sans-serif';ctx.fillText(h145?'AIRBUS H145':'RAVEN  SAR-6',256,103);
+   ctx.clearRect(0,0,512,128);ctx.fillStyle='#283b43';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText(medevac?'NIGHT MEDEVAC':'ROTOR RESCUE',256,53);ctx.font='bold 34px sans-serif';ctx.fillText(medevac?'LIFELINE ME-9':h145?'AIRBUS H145':'RAVEN  SAR-6',256,103);
    const texture=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
    const marking=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
    for(const side of [-1,1]){
@@ -180,9 +181,9 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
  if(h145){
   // Bearingless five-blade head cover and medical-service markings on both cabin sides.
   for(const side of [-1,1]){
-   const x=side*1.31;box(0xf6f6f1,x,-.37,.98,.033,.27,.27,details);
-   box(0xc82e32,x+side*.024,-.37,.98,.026,.19,.062,details);
-   box(0xc82e32,x+side*.024,-.37,.98,.026,.062,.19,details);
+   const x=side*1.31;
+   if(medevac){box(0xb82f37,x,-.37,1.22,.035,.34,.34,details);box(0xf7faf9,x+side*.027,-.37,1.22,.028,.25,.075,details);box(0xf7faf9,x+side*.029,-.37,1.22,.028,.075,.25,details);}
+   else{box(0xf6f6f1,x,-.37,.98,.033,.27,.27,details);box(0xc82e32,x+side*.024,-.37,.98,.026,.19,.062,details);box(0xc82e32,x+side*.024,-.37,.98,.026,.062,.19,details);}
   }
  }
  return fan;

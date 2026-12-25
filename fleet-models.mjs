@@ -2,7 +2,7 @@
 import {buildFalcon} from './falcon-airframe.mjs?v=rotor83';
 import {buildAtlas} from './atlas-airframe.mjs?v=rotor83';
 import {buildChinook,buildSkycrane} from './heavy-airframes.mjs?v=rotor85';
-import {buildRaven} from './raven-airframe.mjs?v=rotor83';
+import {buildRaven} from './raven-airframe.mjs?v=medevac-polish2';
 export function fleetRotor(T,craft,id,{mesh,box,tube},x,y,z,r){
   const black=0x363c3a;
   const group=new T.Group();craft.add(group);group.position.set(x,y,z);
@@ -37,7 +37,7 @@ export function fleetAirframe(T,craft,details,id,h){
   case 5:return buildRaven(T,craft,details,h,'raven');
   case 6:{const fan=buildRaven(T,craft,details,h,'h145');craft.scale.set(1.05,1,1.08);return fan;}
   // Lifeline ME-9: dedicated medevac airframe (H145 family geometry, medical livery scale)
-  case 7:{const med=buildRaven(T,craft,details,h,'h145');craft.scale.set(1.02,1.02,1.05);return med;}
+  case 7:{const med=buildRaven(T,craft,details,h,'me9');craft.scale.set(1.02,1.02,1.05);return med;}
   default:throw Error('Unsupported fleet aircraft '+id);
  }
 }
