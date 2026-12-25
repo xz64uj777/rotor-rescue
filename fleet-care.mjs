@@ -26,11 +26,12 @@ export function applyFlightWear(care,i,flight){
  if(!c||c.recovery||!flight||!Number.isFinite(flight.seconds)||flight.seconds<=0)return {fleet,wear:0};
  const seconds=flight.seconds,landing=flight.outcome==='success'?Math.min(2,Math.max(0,num(flight.sinkRate)-1.8)*.6+Math.max(0,num(flight.landingSpeed)-1.5)*.3):0;
  const threatWear=flight.mission===16?clamp(num(flight.threatDamage),0,100)*.15:0;
- const condition=Math.max(40,c.condition-.25-seconds/60*.65-landing-threatWear-(flight.outcome==='impact'?6:flight.outcome==='emergency'?4:0));
+ const ordinaryCondition=c.condition-.25-seconds/60*.65-landing-(flight.outcome==='impact'?6:flight.outcome==='emergency'?4:0);
+ const condition=Math.max(40,ordinaryCondition-threatWear),actualThreatWear=Math.max(0,Math.max(40,ordinaryCondition)-condition);
  const e=flight.emergency;
  const recovery=flight.outcome==='emergency'&&e?.stranded&&Number.isInteger(flight.mission)&&flight.mission>=0&&flight.mission<15&&[e.x,e.z].every(Number.isFinite)?{mission:flight.mission,x:e.x,z:e.z,people:clamp(Math.floor(num(e.people,1)),1,9),fault:e.fault==='hydraulics'?'hydraulics':'power'}:null;
  fleet[i]={...c,condition,seconds:c.seconds+seconds,sorties:c.sorties+1,recovery};
- return {fleet,wear:c.condition-condition,recovery};
+ return {fleet,wear:c.condition-condition,recovery,threatWear:actualThreatWear};
 }
 export function completeCrewRecovery(care,i){
  const fleet=migrateFleetCare(care),c=fleet[i];if(!c?.recovery)return {ok:false,fleet};

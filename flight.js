@@ -1,13 +1,13 @@
 import {hookCameraAvailable,cycleCameraView,restoreFlightView} from './hook-camera.mjs';
 import {medevacPads,medevacHospital,medevacClinic,medevacState,medevacObjective,medevacCanPickup,medevacPickup,medevacSkipOptional,medevacCriticalTick,medevacLanding,medevacPayout,medevacGuidance} from './medevac-chain.mjs';
-import {medevacThreatZones,activeMedevacThreats,medevacThreatState,medevacThreatStep} from './medevac-threats.mjs';
+import {medevacThreatState,medevacThreatStep,medevacDamagePerformance} from './medevac-threats.mjs?v=medevac-intel1';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=me9-test1';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
 import {midnightHospital,midnightState,midnightPickup,midnightDepart,midnightLanding} from './midnight-rescue.mjs?v=rotor64';
 import {maydayRescue,maydayTotal,maydayChoices,maydaySelect,cliffGroupRescue,cliffGroupSites,cliffGroupTotal,cliffChoices,cliffSelect,floodRescue,floodPatients,floodCapacity,floodProfile,floodNextCritical,floodDestinationLabel,floodTotal,floodRemaining,floodSiteIndex,floodBounds,floodLevel,floodTerrain,floodWet,floodSurface,roofAt,boatStops,maydayPose} from './middle-rescues.mjs?v=rotor66';
 import {expandedRegion,regionalBounds,regionalHeight,terrainHeight,outerTiles,newWater,peripheralExposure,landmarks,exteriorTrees,makeTreeIndex,nearTrees,villageLayout} from './regional-terrain.mjs?v=rotor59';
-import {conditionRisk,recoverySite} from './fleet-care.mjs?v=me9-test1';
+import {conditionRisk,recoverySite} from './fleet-care.mjs?v=medevac-intel1';
 import {missionForwardBase,launchForwardBase,onForwardPad,forwardFuelStep,forwardReserve,forwardScenery} from './forward-bases.mjs?v=rotor58';
 import {headquartersEffects,maintainedFault,headquartersPlots,headquartersScenery,refinedSearchArea} from './headquarters.mjs?v=rotor60';
 import * as ridgeRescue from './broken-ridge.mjs?v=rotor55a';
@@ -83,7 +83,7 @@ function loadReaction(q,l,mass,capacity,hover=false){const gain=Math.min(.65,Mat
 export async function fly(id,level,air,s,events,forceClassic=false,missionOptions={}){
  const practice=events.practice===true,recoveryMission=id===15&&!!missionOptions.recoveryJob,recoveryPoint=recoveryMission?recoverySite(missionOptions.recoveryJob,level[3]):null;
  const medevacMission=id===16;
- let medevac=medevacMission?medevacState(floodProfile(s.craft,air[2])):null,threat=medevacThreatState(),threatZone=null;
+ let medevac=medevacMission?medevacState(floodProfile(s.craft,air[2])):null,threat=medevacThreatState(),threatZone=null,medevacWheelsUp=false;
  const medevacSites=medevacMission?[...medevacPads,medevacHospital,medevacClinic]:[];
  const nearMedevacPad=(x,z,r=32)=>medevacSites.some(p=>Math.hypot(x-p.x,z-p.z)<r);
  const thinAirMission=id===15&&!recoveryMission;let thinAir=thinAirState(),thinAirWarned=false,thinAirTerrainWarning=false,thinGuide=thinAirGuide();
@@ -351,7 +351,6 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  if(floodMission){for(const [i,p] of rescueSites.entries()){const g=height(p.x,p.z),wall=[0xc9bb9e,0xd3c7af,0xa7b5b4][i],roof=[0x6d5848,0x526a73,0x75584f][i];box(wall,p.x,(p.roof+g-.25)/2,p.z,10,p.roof-g-.25,10);box(roof,p.x,p.roof-.125,p.z,11,.25,11);for(const dx of [-3,3]){box(0x405c66,p.x+dx,p.roof-1.8,p.z+5.03,1.8,1.05,.06);box(0x405c66,p.x+dx,p.roof-1.8,p.z-5.03,1.8,1.05,.06);}const marker=mesh(new T.RingGeometry(2.7,2.95,36),0xffd075,p.x,p.roof+.025,p.z);marker.rotation.x=-Math.PI/2;box(0xe4a14b,p.x+3.8,p.roof+.15,p.z-3.5,1.2,.3,1.4);const people=[];for(let j=0;j<p.people;j++){const g=new T.Group();g.position.set(p.x+(j%3-1)*2.1,p.roof,p.z+2.2+Math.floor(j/3)*1.65);scene.add(g);box([0xf18a24,0x8bc2c5,0xe3c85b][j%3],0,1.02,0,.65,.9,.45,g);ell(0xe8b28a,0,1.8,0,.3,.32,.3,g);for(const dx of [-.19,.19])box(0x29434b,dx,.34,0,.22,.7,.25,g);people.push(g);}floodCrowds.push(people);}for(const [x,z] of [[185,-348],[250,-260],[365,-360],[240,-530],[385,-480]]){const g=height(x,z);if(g<0){box(0x9caa9d,x,(g+4.7)/2,z,9,4.7-g,8);box(0x76594e,x,4.8,z,9.6,.2,8.5);blocks.push({x,z,h:5});}}}
  if(cliffMission){for(const p of rescueSites)for(const [dx,dz] of [[-13,-8],[14,8],[10,-13]]){const x=p.x+dx,z=p.z+dz;let rock=mesh(new T.DodecahedronGeometry(1,0),0x839095,x,height(x,z)+.1,z);rock.scale.set(2.8,1.5,2);}}
  if(recoveryMission){const wx=target.x+14,wz=target.z,wy=height(wx,wz),stranded=new T.Group();scene.add(stranded);stranded.position.set(wx,wy+1.25,wz);stranded.rotation.y=.65;ell(0xeae6dc,0,0,0,1.15,.95,2.2,stranded);ell(0x29444f,0,.25,-1.1,1.06,.67,1.22,stranded);ell(0xd96527,0,-.52,.05,1.12,.39,1.95,stranded);tube(stranded,[0,0,1.5],[0,.5,5],.23,0xe47a35);box(0xe47a35,0,.99,4.9,.18,1.5,.78,stranded);tube(stranded,[0,.8,0],[0,1.5,0],.12,0x707876);for(const r of [0,Math.PI/2]){const blade=box(0x303b40,0,1.5,0,8.4,.06,.14,stranded);blade.rotation.y=r;}for(const dx of [-1.05,1.05]){tube(stranded,[dx,-1.16,-1.8],[dx,-1.16,1.7],.075,0x383e40);for(const dz of [-1,1])tube(stranded,[dx*.7,-.55,dz],[dx,-1.16,dz],.06,0x383e40);}blocks.push({x:wx,z:wz,h:wy+3.1});}
- const medevacZoneVisuals=[];
  if(medevacMission){
   for(const p of medevacSites){
    const g=height(p.x,p.z),transfer=p===medevacHospital||p===medevacClinic;
@@ -359,10 +358,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
    if(transfer){for(const dx of [-1.7,1.7])box(0xffffff,p.x+dx,g+.08,p.z,.5,.04,4);box(0xffffff,p.x,g+.08,p.z,3.5,.04,.5);}
    for(let i=0;i<8;i++){const angle=i*Math.PI/4;const lamp=ell(0xffdfa0,p.x+Math.cos(angle)*7.3,g+.22,p.z+Math.sin(angle)*7.3,.15,.15,.15);lamp.material=new T.MeshBasicMaterial({color:transfer?0xb6fff2:0xffcd76});}
   }
-  for(const zone of medevacThreatZones){
-   const pts=[];for(let i=0;i<96;i++){const a=i*Math.PI/48,px=zone.x+zone.radius*Math.cos(a),pz=zone.z+zone.radius*Math.sin(a);pts.push(new T.Vector3(px,height(px,pz)+.32,pz));}
-   const ring=new T.LineLoop(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0xff5f58,transparent:true,opacity:.85}));scene.add(ring);medevacZoneVisuals.push({zone,ring});
-  }
+
  }
  if(rescueMission||nightSearch){
  const h=nightSearch?midnightHospital:rescueHospital,g=height(h.x,h.z);
@@ -549,7 +545,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const medevacSkip=document.createElement('button');medevacSkip.type='button';medevacSkip.textContent='Skip optional pickup';medevacSkip.hidden=true;
  if(medevacMission)winchStack.append(medevacSkip);
  medevacSkip.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;const next=medevacSkipOptional(medevac);if(next===medevac)return;medevac=next;syncMedevacTarget();msg('Dispatch: Optional pickup skipped. Return to base.');};
- const medevacStatus=document.createElement('small');medevacStatus.style.cssText='display:block;color:#ffdfac;font-size:11px;font-weight:600';if(medevacMission)field.querySelector('.hud>div').append(medevacStatus);
+ const medevacStatus=document.createElement('span');medevacStatus.id='medevacIntegrity';medevacStatus.textContent='Airframe 100%';medevacStatus.dataset.underFire='false';if(medevacMission)field.querySelector('#instruments').append(medevacStatus);
  function syncMedevacTarget(){
   const p=medevacObjective(medevac),pickup=medevacCanPickup(medevac);
   located=pickup;payload.visible=pickup;
@@ -645,11 +641,9 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  if(expanded){const markup=landmarks(region).map(p=>{const mx=mapX(p.x),mz=mapZ(p.z),color=p.kind==='water'?'#a4dbed':'#eee1b5';return '<g><circle cx="'+mx+'" cy="'+mz+'" r="2.6" fill="'+color+'"/><text x="'+(mx+4)+'" y="'+(mz-3)+'" font-size="7" fill="'+color+'">'+p.name+'</text></g>';}).join('');map.querySelector('#mapTerrain').insertAdjacentHTML('afterend','<g>'+markup+'</g>');const zoomMap=document.createElement('button');zoomMap.type='button';zoomMap.textContent='Focus aircraft';zoomMap.setAttribute('aria-pressed','false');zoomMap.onclick=()=>{mapFocus=!mapFocus;zoomMap.textContent=mapFocus?'Show region':'Focus aircraft';zoomMap.setAttribute('aria-pressed',String(mapFocus));updateMap()};mapBody.append(zoomMap);}
 
  if(forwardBase){const mx=mapX(forwardBase.x),mz=mapZ(forwardBase.z);mapAircraft.insertAdjacentHTML('beforebegin','<g id="forwardMapMarker"><circle cx="'+mx+'" cy="'+mz+'" r="7" fill="#a1fff0" stroke="#173c41" stroke-width="1.2"/><text x="'+mx+'" y="'+(mz+3)+'" text-anchor="middle" font-size="8" fill="#173c41">F</text><text x="'+(mx+9)+'" y="'+(mz+3)+'" font-size="9" fill="#b9fff5">FUEL</text></g>');map.querySelector('small').textContent='▲ Aircraft · H Base · F Outpost fuel · ● Pickup';}
- const medevacMapZones=[];
  if(medevacMission){
-  for(const zone of medevacThreatZones){mapAircraft.insertAdjacentHTML('beforebegin','<circle id="medevac-zone-'+zone.id+'" cx="'+mapX(zone.x)+'" cy="'+mapZ(zone.z)+'" r="'+zone.radius*mapScale+'" fill="#ff595933" stroke="#ff7770" stroke-width="1.2" stroke-dasharray="3 2"/>');medevacMapZones.push({zone,element:mapSvg.querySelector('#medevac-zone-'+zone.id)});}
   for(const [p,label] of [[medevacHospital,'Hospital'],[medevacClinic,'Clinic']]){mapAircraft.insertAdjacentHTML('beforebegin','<g><circle cx="'+mapX(p.x)+'" cy="'+mapZ(p.z)+'" r="4" fill="#b6fff2"/><text x="'+(mapX(p.x)+6)+'" y="'+(mapZ(p.z)+3)+'" font-size="8" fill="white">'+label+'</text></g>');}
-  map.querySelector('small').textContent='▲ Aircraft · H Base · ● Objective · Red threat';
+  map.querySelector('small').textContent='▲ Aircraft · H Base · ● Objective';
  }
  if(nightSearch){const mx=mapX(midnightHospital.x),mz=mapZ(midnightHospital.z);mapAircraft.insertAdjacentHTML('beforebegin','<g><circle cx="'+mx+'" cy="'+mz+'" r="7" fill="#ffddd5"/><text x="'+mx+'" y="'+(mz+3)+'" text-anchor="middle" font-size="9" fill="#8c2424">H</text><text x="'+(mx+9)+'" y="'+(mz+3)+'" font-size="9" fill="white">Hospital</text></g>');}
  const fireMapMarkers=[];if(fireMission){for(const [i,p] of fireZones.entries()){mapAircraft.insertAdjacentHTML('beforebegin','<g id="fireMap'+i+'"><circle cx="'+mapX(p.x)+'" cy="'+mapZ(p.z)+'" r="5" fill="#ff7a35"/><text x="'+(mapX(p.x)+6)+'" y="'+(mapZ(p.z)+2)+'" font-size="8" fill="white">'+p.name+'</text></g>');fireMapMarkers.push(mapSvg.querySelector('#fireMap'+i));}for(const p of fireLakes){mapAircraft.insertAdjacentHTML('beforebegin','<circle cx="'+mapX(p.x)+'" cy="'+mapZ(p.z)+'" r="5" fill="#68d4ef"/>');}}
@@ -661,7 +655,6 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
   mapAircraft.setAttribute('transform','translate('+mx+' '+mz+') rotate('+(-craft.rotation.y*180/Math.PI)+')');
   mapPickup.style.opacity=(medevacMission||thinAirMission||rescueMission||whiteout||truckMission||timber||cableMission||recoveryMission)?'1':aboard?'.25':'1';mapPickup.querySelector('circle').setAttribute('r',(rescueMission&&rescue.phase==='search'||nightSearch&&!located&&!aboard)?'13':'6');
   if(fireMission)fireMapMarkers.forEach((g,i)=>{const z=fire.zones[i];g.querySelector('circle').setAttribute('fill',z.contained?'#7ed493':z.heat>0?'#ff7834':'#99998b');});
- if(medevacMission){const active=activeMedevacThreats(medevac.phase);medevacMapZones.forEach(({zone,element})=>element.setAttribute('visibility',active.includes(zone)?'visible':'hidden'));medevacZoneVisuals.forEach(({zone,ring})=>ring.visible=active.includes(zone));}
  const missingSearch=broadSearch(),area=missingSearch?searchArea():null;
   const searchCircle=mapPickup.querySelector('circle');
   if(missingSearch){searchCircle.setAttribute('r',area.radius*mapScale);searchCircle.setAttribute('fill','#ffb64f33');searchCircle.setAttribute('stroke','#ffce78');searchCircle.setAttribute('stroke-dasharray','3 2');}
@@ -924,10 +917,11 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  recorderTension=null;recorderSwing=null;
  const floor=padSurface(x,z),alt=y-floor-1.36;
  if((keys.has('e')||controls.thrust>0)&&!landing)grounded=false;const moving=!grounded&&!landing;
+ if(medevacMission&&!medevacWheelsUp&&!grounded){medevacWheelsUp=true;msg('Dispatch: Hostile activity reported at Ridge LZ and on the hospital run. Stay high when you can.');}
  const loadFraction=(aboard||waterLoaded||carried)?Math.min(1,Math.max(1,carried)*loadKg/air[2]):0;
  const handlingLoad=industrial&&aboard?Math.min(1,loadFraction*2.8*difficulty.load):loadFraction;
- const profile=aircraftFlightProfile(s.craft),fault=faultEffects(activeFault);const response=(medevacMission?1-threat.damage*.003:1)*fault.response*(industrial?1:rules.response)*(s.craft===4?1.8:s.craft===1?4.4:s.craft>=2?2.1:3.2)*profile.response/(1+.85*handlingLoad);
- const assist=precisionProfile(precisionHover),blend=1-Math.exp(-dt*(precisionHover?Math.max(response,assist.response):response)),speed=Math.min(assist.speed,air[3]/12*profile.speed*(1-.25*handlingLoad));
+ const profile=aircraftFlightProfile(s.craft),fault=faultEffects(activeFault);const damagePerformance=medevacMission?medevacDamagePerformance(threat.damage):null,damageResponse=damagePerformance?.response??1;const response=damageResponse*fault.response*(industrial?1:rules.response)*(s.craft===4?1.8:s.craft===1?4.4:s.craft>=2?2.1:3.2)*profile.response/(1+.85*handlingLoad);
+ const assist=precisionProfile(precisionHover),blend=1-Math.exp(-dt*(precisionHover?Math.max(response,assist.response*damageResponse):response)),speed=Math.min(assist.speed,air[3]/12*profile.speed*(1-.25*handlingLoad))*(damagePerformance?.speed??1);
  const previousVx=vx,previousVz=vz,previousVy=vy;const desiredYaw=s.yaw&&moving?yawCommand(controls.yaw,s.yawGain,precisionHover)*profile.yaw:0;yawFiltered+=(desiredYaw-yawFiltered)*(1-Math.exp(-dt*9));
  let dx=(controls.x+(Number(keys.has('d'))-Number(keys.has('a')))*s.rollGain)*(s.invertX?-1:1),dz=(controls.z+(Number(keys.has('s'))-Number(keys.has('w')))*s.pitchGain)*(s.invertZ?-1:1);
  recorderInput={pitch:dz,roll:dx,thrust:controls.thrust+Number(keys.has('e'))-Number(keys.has('q'))};
@@ -1044,8 +1038,8 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  if(forwardBase){const service=forwardFuelStep({fuel,capacity:fuelCapacity,reserve:forwardFuel,dt,grounded,onPad:onForwardPad(forwardBase,x,z),winchBusy:Boolean(hoist||cableDeploy||cableDown)});fuel=service.fuel;forwardFuel=service.reserve;forwardRefueling=service.added>0;}
  if(medevacMission){
   const effect=medevacThreatStep(threat,{phase:medevac.phase,x,z,aboveGround:y-padSurface(x,z)-1.36,dt,difficulty:s.difficulty});threat=effect.state;fuel-=effect.fuelLoss;
-  if(effect.zone!==threatZone){threatZone=effect.zone;if(threatZone)msg('Dispatch: '+threatZone.name+' exposure. Aircraft damage and fuel loss rising.');}
-  if(effect.disabled){finish(false,'Aircraft disabled by simulated threat damage.');return;}
+  if(effect.zone!==threatZone){threatZone=effect.zone;if(threatZone)msg('Dispatch: '+(threatZone.radio||('Hostile fire near '+threatZone.name+'.')));}
+  if(effect.disabled){finish(false,'Airframe disabled by hostile-fire damage.');return;}
   if(!fuelWarning&&fuel<fuelCapacity*.25){fuelWarning=true;msg('Dispatch: Low fuel. Skip the optional patient if necessary.');}
  }
  if(!grounded)fuel-=dt*(.78+(((aboard&&!fireMission)||hoist||waterLoaded||carried)?.24:0)+(industrial?handlingLoad*.32:0))*fuelBurnScale*thinFuelMultiplier;if(thinAirMission&&!fuelWarning&&fuel<fuelCapacity*.25){fuelWarning=true;msg('Dispatch: Fuel reserve low. Avoid holding full power near the ceiling.');}if(industrial&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg('Dispatch: fuel reserve low. Consider skipping the optional pump.')}if(whiteout&&!fuelWarning&&fuel<fuelCapacity*.3){fuelWarning=true;msg(missionStage===3?'Fuel reserve is low. Stand down and return to base, or continue at your own risk.':'Fuel reserve is low. Keep a direct route to the next safe landing.')}if(fuel<=0){finish(false,'Fuel exhausted before safe delivery. Follow the beacon directly or fit an auxiliary fuel tank.');return}
@@ -1215,8 +1209,8 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  if(truckMission&&!aboard&&!currentAirliftPhase().returning&&emptyLength>.001&&noticeUntil<=clock){const p=pickupCheck();if(p.ready)tip.textContent='HOOK READY · Tap Attach now';else if(Math.hypot(x-payload.position.x,z-payload.position.z)<25)tip.textContent=p.reason+' · Hook offset '+Math.round(p.horizontal/.3048)+' ft';}
  if(multi&&!nightSearch&&!maydayMission&&noticeUntil<=clock)tip.textContent=(collectTogether?'Aboard '+carried: 'Delivered '+delivered)+'/'+stops.length+' · '+tip.textContent;
  if(medevacMission){
-  medevacStatus.textContent='Integrity '+Math.max(0,Math.round(100-threat.damage))+'%'+(threatZone?' · '+threatZone.name.toUpperCase()+' · EXTRA FUEL':'');
-  medevacStatus.style.color=threatZone?'#ff9690':'#ffdfac';
+  medevacStatus.textContent='Airframe '+Math.max(0,Math.round(100-threat.damage))+'%'+(threatZone?' · UNDER FIRE':'');
+  medevacStatus.dataset.underFire=String(Boolean(threatZone));
   medevacSkip.hidden=medevac.phase!=='optionalC'||!!(hoist||cableDeploy||cableDown);winch.disabled=!medevacCanPickup(medevac)&&!cableDown;
   if(noticeUntil<=clock)tip.textContent=medevac.delivered+' safe · '+medevacGuidance(medevac,{distanceFt:Math.round(dist/.3048),dir})+(medevac.critical?' · '+Math.max(0,Math.ceil(180-medevac.criticalSeconds))+'s bonus':'');
  }
@@ -1283,7 +1277,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  }
  const restored=!practice&&restoreCheckpoint();if(roofMission&&!practice)window.addEventListener('pagehide',pageHideCheckpoint);
  if(truckMission)syncAirliftHandoff();
- if(medevacMission){syncMedevacTarget();msg('Dispatch: Critical patient at Ridge LZ. Two threat zones marked. Land or winch, then transfer at the field hospital.');}
+ if(medevacMission){syncMedevacTarget();msg('Critical patient at Ridge LZ. Land near the patient or winch, then transfer at the field hospital.');}
  else if(thinAirMission)msg('Dispatch: Two climbers stranded. Land near or winch the lower climber and return to base first.');
  else if(recoveryMission)msg('Dispatch: Crew recovery active. Fly to the marked clearing, winch the occupants aboard and return to headquarters.');
  else if(missionOptions.contractName)msg('Dispatch: Specialist contract active. '+missionOptions.contractName+'. '+weather+' conditions.');

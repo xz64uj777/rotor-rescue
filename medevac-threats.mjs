@@ -73,3 +73,9 @@ export function medevacThreatStep(state, { phase, x, z, aboveGround, dt, difficu
   };
   return { state: next, zone, intensity, fuelLoss, disabled: next.damage >= 100 };
 }
+
+// Bound the effect on control response and cruise speed (only mission 16 calls this).
+export function medevacDamagePerformance(damage){
+ const d=clamp(Number.isFinite(damage)?damage:0,0,100);
+ return {response:1-d*.003,speed:1-d*.0015};
+}

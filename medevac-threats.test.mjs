@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeMedevacThreats,medevacThreatZones,medevacThreatState,medevacThreatStep} from './medevac-threats.mjs';
+import {readFileSync} from 'node:fs';
+import {activeMedevacThreats,medevacThreatZones,medevacThreatState,medevacThreatStep,medevacDamagePerformance} from './medevac-threats.mjs';
 import {medevacState,medevacPickup,medevacLanding,medevacSkipOptional,medevacCriticalTick,medevacPayout} from './medevac-chain.mjs';
 import {contractSettlement} from './airlift-missions.mjs';
 import {floodProfile} from './middle-rescues.mjs';
@@ -56,4 +57,31 @@ test('complete chain settles once through standard contract settlement',()=>{
  const itemized={base:payout.base,optional:payout.optional,skill:payout.medical+payout.criticalBonus,difficulty:payout.difficulty,total:payout.total};
  assert.equal(contractSettlement(2200,999,{payout:itemized,bonus:999}).total,payout.total);
  assert.equal(medevacLanding(result.state,{base:true}).complete,false);
+});
+
+test('damage progressively reduces game response and speed, with bounded effects',()=>{
+ assert.deepEqual(medevacDamagePerformance(0),{response:1,speed:1});
+ const mid=medevacDamagePerformance(50),max=medevacDamagePerformance(100);
+ assert.ok(mid.response<1&&mid.speed<1&&mid.response>max.response&&mid.speed>max.speed);
+ assert.deepEqual(max,{response:.7,speed:.85});
+ assert.deepEqual(medevacDamagePerformance(120),max);
+ assert.deepEqual(medevacDamagePerformance(NaN),{response:1,speed:1});
+});
+test('hostile-fire wear reports the actual bounded condition loss',()=>{
+ const baseline={mission:16,seconds:60,outcome:'success',sinkRate:1,landingSpeed:1,threatDamage:20};
+ const care=migrateFleetCare(null);
+ const hit=applyFlightWear(care,7,baseline);
+ assert.equal(hit.threatWear,3);
+ assert.equal(applyFlightWear(care,7,{...baseline,mission:0}).threatWear,0);
+ const nearFloor=migrateFleetCare({7:{condition:41}});
+ const capped=applyFlightWear(nearFloor,7,baseline);
+ assert.ok(Math.abs(capped.threatWear-.1)<1e-9);
+ assert.equal(capped.fleet[7].condition,40);
+});
+test('threats are intel only and airframe status uses visible instruments',()=>{
+ const flight=readFileSync(new URL('./flight.js',import.meta.url),'utf8');
+ assert.doesNotMatch(flight,/medevacZoneVisuals|medevacMapZones|medevac-zone-|Red threat|Two threat zones marked/);
+ assert.match(flight,/field\.querySelector\('#instruments'\)\.append\(medevacStatus\)/);
+ assert.match(flight,/threatZone\?' · UNDER FIRE':''/);
+ assert.match(flight,/medevacMission&&!medevacWheelsUp&&!grounded/);
 });

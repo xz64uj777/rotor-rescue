@@ -96,3 +96,8 @@
 .sink-gauge:empty{display:none}
 .action-cue,.boundary-cue{display:block;max-width:18ch;padding:3px 6px;background:#14292bea;color:#ffe5a0;font-size:11px;line-height:1.25;pointer-events:none}
 .action-cue:empty,.boundary-cue:empty{display:none}
+
+/* Always-visible medevac airframe chip, including the Fold cover display. */
+#flight .hud #medevacIntegrity{display:inline-block;font-size:12px;font-weight:800;line-height:1.15;padding:3px 7px;border:1px solid #ffdfac66;border-radius:5px;background:#29291ce8;color:#ffdfac;white-space:normal;font-variant-numeric:tabular-nums}
+#flight .hud #medevacIntegrity[data-under-fire=true]{background:#7b2c26;color:#fff2e8;border-color:#ff9690}
+@media(max-width:560px){#flight .hud #medevacIntegrity{font-size:13px;padding:4px 6px;max-width:145px}}
