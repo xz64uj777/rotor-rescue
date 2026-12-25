@@ -3,20 +3,15 @@
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
-function person(box, group, x, y, z, facing = 0) {
-  const body = box(0x2a2e2c, x, y + 0.95, z, 0.42, 1.1, 0.32, group);
-  body.rotation.y = facing;
+function person(box, group, x, y, z) {
+  box(0x2a2e2c, x, y + 0.95, z, 0.42, 1.1, 0.32, group);
   box(0x3a322c, x, y + 1.72, z, 0.28, 0.28, 0.28, group);
   box(0x1c201e, x, y + 0.28, z, 0.36, 0.55, 0.36, group);
 }
 
-function vehicle(box, group, x, y, z, yaw = 0) {
-  const g = new group.constructor(); // unused fallback
-  void g;
-  const hull = box(0x2c3330, x, y + 0.55, z, 3.4, 0.85, 1.55, group);
-  hull.rotation.y = yaw;
-  const cab = box(0x3a4340, x - 0.55, y + 1.15, z, 1.4, 0.7, 1.45, group);
-  cab.rotation.y = yaw;
+function vehicle(box, group, x, y, z) {
+  box(0x2c3330, x, y + 0.55, z, 3.4, 0.85, 1.55, group);
+  box(0x3a4340, x - 0.55, y + 1.15, z, 1.4, 0.7, 1.45, group);
   box(0x1a1e1c, x + 1.1, y + 0.28, z + 0.7, 0.55, 0.55, 0.22, group);
   box(0x1a1e1c, x + 1.1, y + 0.28, z - 0.7, 0.55, 0.55, 0.22, group);
   box(0x1a1e1c, x - 1.1, y + 0.28, z + 0.7, 0.55, 0.55, 0.22, group);
@@ -35,12 +30,12 @@ export function buildMedevacThreatPresence(T, { scene, box, height }, zones) {
     const g0 = height(zone.x, zone.z);
     // Offset to the side of the pad/route so the LZ stays clear.
     const side = zone.id === 'ridge-lz' ? 1 : -1;
-    vehicle(box, cell, side * 14, g0, 8, 0.4 * side);
-    vehicle(box, cell, side * 18, g0, -6, -0.9 * side);
-    person(box, cell, side * 11, g0, 5, 0.6);
-    person(box, cell, side * 12.5, g0, 3.2, -0.3);
-    person(box, cell, side * 16, g0, -3.5, 1.2);
-    // Tiny muzzle-height posts (no rings) so tracers have a readable origin.
+    vehicle(box, cell, side * 14, g0, 8);
+    vehicle(box, cell, side * 18, g0, -6);
+    person(box, cell, side * 11, g0, 5);
+    person(box, cell, side * 12.5, g0, 3.2);
+    person(box, cell, side * 16, g0, -3.5);
+    // Low posts (no rings) so tracers have a readable origin at night.
     for (const [px, pz] of [
       [side * 12, 4],
       [side * 15, -2],
@@ -141,7 +136,6 @@ export function createMedevacThreatFx(T, { scene }) {
       }
 
       if (zone && aircraft && intensity > 0.15) {
-        // Tracer rate scales with exposure weight; stays sparse on Fold.
         const rate = 0.35 + intensity * 1.1;
         if (cooldown <= 0) {
           cooldown = 1 / rate;
@@ -150,7 +144,7 @@ export function createMedevacThreatFx(T, { scene }) {
           const fx = zone.x + Math.cos(ang) * r;
           const fz = zone.z + Math.sin(ang) * r;
           spawnTracer(
-            { x: fx, y: (aircraft.y || 12) * 0.15 + 1.2, z: fz },
+            { x: fx, y: (aircraft.y || 12) * 0.12 + 1.4, z: fz },
             { x: aircraft.x, y: aircraft.y, z: aircraft.z }
           );
         }
