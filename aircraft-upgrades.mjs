@@ -6,7 +6,7 @@ export const upgradeSpecs=Object.freeze({
  thermal:{scope:'fleet',name:'FLIR thermal camera',description:'Switch to a simulated white-hot search camera during flight. Highlights exposed missing people in night searches; no map pin until located.',cost:1200,step:0,max:1}
 });
 const level=v=>Math.min(3,Math.max(0,Math.floor(Number(v)||0)));
-export function migrateUpgrades(existing,legacy=0,count=7){
+export function migrateUpgrades(existing,legacy=0,count=8){
  const result={};
  const shared={};
  for(const [key,spec] of Object.entries(upgradeSpecs)){
@@ -32,7 +32,8 @@ const handlingProfiles=Object.freeze([
  {speed:.93,response:.84,yaw:.82,receiver:.92},
  {speed:.82,response:.72,yaw:.75,receiver:.86},
  {speed:1.08,response:1.12,yaw:1.09,receiver:1.15},
- {speed:1,response:.96,yaw:.95,receiver:1.15}
+ {speed:1,response:.96,yaw:.95,receiver:1.15},
+ {speed:1.05,response:1.14,yaw:1.08,receiver:1.18}
 ]);
 export function aircraftFlightProfile(index){
  const profile=handlingProfiles[index]||handlingProfiles[0];
@@ -41,7 +42,7 @@ export function aircraftFlightProfile(index){
 export function buyUpgrade(upgrades,owned,index,key,credits){
  const spec=Object.hasOwn(upgradeSpecs,key)?upgradeSpecs[key]:null;
  if(!spec||!owned.includes(index)||!upgrades?.[index])return {ok:false,reason:'unavailable'};
- const normalized=migrateUpgrades(upgrades,0,Math.max(7,index+1));
+ const normalized=migrateUpgrades(upgrades,0,Math.max(8,index+1));
  const n=level(normalized[index][key]),cost=spec.cost+spec.step*n;
  if(n>=(spec.max??3))return {ok:false,reason:'max'};
  if(!Number.isFinite(credits)||credits<cost)return {ok:false,reason:'funds'};
