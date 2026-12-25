@@ -1,3 +1,4 @@
+import {hookCameraAvailable,cycleCameraView,restoreFlightView} from './hook-camera.mjs';
 import {medevacPads,medevacHospital,medevacClinic,medevacState,medevacObjective,medevacCanPickup,medevacPickup,medevacSkipOptional,medevacCriticalTick,medevacLanding,medevacPayout,medevacGuidance} from './medevac-chain.mjs';
 import {medevacThreatZones,activeMedevacThreats,medevacThreatState,medevacThreatStep} from './medevac-threats.mjs';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=me9-test1';
@@ -542,9 +543,9 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  function unlockRadio(){radio.unlock()}
  const winch=field.querySelector(cargoMission?'[data-key=c]':'[data-key=r]');field.querySelector(cargoMission?'[data-key=r]':'[data-key=c]').remove();if(fireMission)winch.textContent='Fill bucket';if(truckMission)winch.textContent=currentAirliftPhase().action;winch.classList.add('winch-control');const winchStack=document.createElement('div');
  winchStack.className='winch-control winch-stack';winch.classList.remove('winch-control');
- const hookShortcut=document.createElement('button');hookShortcut.type='button';hookShortcut.textContent='Hook view';hookShortcut.hidden=true;hookShortcut.setAttribute('aria-pressed','false');
+ const hookShortcut=document.createElement('button');hookShortcut.type='button';hookShortcut.textContent='Hook view';hookShortcut.id='hookCameraView';hookShortcut.setAttribute('aria-label','Switch to hook view');hookShortcut.hidden=true;hookShortcut.setAttribute('aria-pressed','false');
  const manualWinch=document.createElement('button');manualWinch.type='button';if(truckMission)manualWinch.dataset.key='r';manualWinch.textContent='Lower hook';manualWinch.setAttribute('aria-label','Deploy or stow empty sling hook');manualWinch.hidden=!truckMission;
- const emergency=document.createElement('button');emergency.type='button';emergency.textContent='Emergency release';emergency.hidden=true;emergency.style.background='#8f3529';emergency.onclick=()=>{if(paused||ended||!aboard||brokenDrop)return;if(emergencyUntil<=clock){emergencyUntil=clock+3;emergency.textContent='Confirm DROP';msg('Tap Confirm DROP to jettison cargo.');return}beginCargoDrop('Emergency release',vx+swingVx,vz+swingVz,vy-cableRate,true);};const floodDepartButton=document.createElement('button');floodDepartButton.type='button';floodDepartButton.textContent='Evacuate now';floodDepartButton.hidden=true;floodDepartButton.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;if(nightSearch){if(midnight.phase==='search'&&midnight.onboard){midnight=midnightDepart(midnight);sendMidnightTransfer();}return}if(!groupRescue||!['pickup','search'].includes(rescue.phase)||rescue.onboard===0)return;rescue=rescueContract.rescueDepart(rescue);sendFloodHospital('Dispatch: Early evacuation.');};winchStack.append(hookShortcut,manualWinch,emergency,winch);
+ const emergency=document.createElement('button');emergency.type='button';emergency.textContent='Emergency release';emergency.hidden=true;emergency.style.background='#8f3529';emergency.onclick=()=>{if(paused||ended||!aboard||brokenDrop)return;if(emergencyUntil<=clock){emergencyUntil=clock+3;emergency.textContent='Confirm DROP';msg('Tap Confirm DROP to jettison cargo.');return}beginCargoDrop('Emergency release',vx+swingVx,vz+swingVz,vy-cableRate,true);};const floodDepartButton=document.createElement('button');floodDepartButton.type='button';floodDepartButton.textContent='Evacuate now';floodDepartButton.hidden=true;floodDepartButton.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;if(nightSearch){if(midnight.phase==='search'&&midnight.onboard){midnight=midnightDepart(midnight);sendMidnightTransfer();}return}if(!groupRescue||!['pickup','search'].includes(rescue.phase)||rescue.onboard===0)return;rescue=rescueContract.rescueDepart(rescue);sendFloodHospital('Dispatch: Early evacuation.');};winchStack.append(manualWinch,emergency,winch);
  const medevacSkip=document.createElement('button');medevacSkip.type='button';medevacSkip.textContent='Skip optional pickup';medevacSkip.hidden=true;
  if(medevacMission)winchStack.append(medevacSkip);
  medevacSkip.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;const next=medevacSkipOptional(medevac);if(next===medevac)return;medevac=next;syncMedevacTarget();msg('Dispatch: Optional pickup skipped. Return to base.');};
@@ -609,7 +610,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
   if(offset>radius)return id===7?'Base or optional depot':'Align load with '+(roofMission?roofState.marker:'platform');
   return loadClearance>.2?'Lower load '+Math.ceil(loadClearance/.3048)+' ft':'Hold load steady';
  }
- const cameraButton=field.querySelector('#cameraView');field.append(cameraButton);
+ const cameraButton=field.querySelector('#cameraView'),cameraTools=document.createElement('div');cameraTools.className='camera-tools';cameraTools.append(cameraButton,hookShortcut);field.append(cameraTools);
  const hasThermal=Boolean(s.aircraftUpgrades?.[s.craft]?.thermal);
  let thermalActive=false;
  const thermalTarget=hasThermal&&(nightSearch||nightRescueMission)?new T.Group():null;
@@ -686,8 +687,9 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
  function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null;cameraFresh=true;cockpit.style.display=views[viewIndex][0]==='Cockpit'?'block':'none'}
  const hookIndex=views.length-1;
- hookShortcut.onclick=()=>{if(!rope.visible)return;if(viewIndex===hookIndex)viewIndex=previousView;else{previousView=viewIndex;viewIndex=hookIndex}resetView()};
- cameraButton.onclick=()=>{viewIndex=(viewIndex+1)%hookIndex;resetView();msg(views[viewIndex][0]+' view')};
+ function canUseHookCamera(){return hookCameraAvailable({personWinch,timber,truckMission,cableDeploy,cableDown,hoist,aboard,emptyLength,emptyGoal,grounded,recoveringAircraft,brokenDrop});}
+ hookShortcut.onclick=()=>{if(paused||ended||!canUseHookCamera())return;if(viewIndex===hookIndex)viewIndex=previousView;else{previousView=viewIndex;viewIndex=hookIndex}resetView()};
+ cameraButton.onclick=()=>{if(paused||ended)return;const next=cycleCameraView(viewIndex,previousView,hookIndex,canUseHookCamera());if(next===hookIndex)previousView=viewIndex;viewIndex=next;resetView();msg(views[viewIndex][0]+' view')};
  const canvas=renderer.domElement,points=new Map();
  canvas.style.touchAction='none';
  function spacing(){const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -1089,15 +1091,17 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  if(nightSearch&&midnight.phase==='search'&&!located&&!aboard&&Math.hypot(x-target.x,z-target.z)<75&&y-gy>3&&y-gy<=70){craft.updateMatrixWorld(true);searchlight.getWorldPosition(lightWorld);searchlight.target.getWorldPosition(lightAim);lightAim.sub(lightWorld).normalize();survivorRay.set(target.x,gy+1,target.z).sub(lightWorld);const beamRange=survivorRay.length();let clearBeam=true;for(let n=1;n<12;n++){const t=n/12,px=lightWorld.x+(target.x-lightWorld.x)*t,pz=lightWorld.z+(target.z-lightWorld.z)*t;if(height(px,pz)>lightWorld.y+(gy+1-lightWorld.y)*t){clearBeam=false;break;}}if(clearBeam&&beamRange>0&&beamRange<=100&&survivorRay.normalize().dot(lightAim)>=Math.cos(searchlight.angle)){located=true;payload.visible=true;beacon.visible=true;msg((midnight.picked===0?'Critical patient':'Walking survivor')+' located. Hold a steady hover and use Winch.');updateMap();}}
  const hc=Math.cos(craft.rotation.y),hs=Math.sin(craft.rotation.y);
  if(cableDeploy){
+  rope.visible=winchHook.visible=true;
   cableDeploy=Math.min(1.1,cableDeploy+dt);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);const cableLength=Math.min(25,Math.max(1,y-(maydayMission?Math.max(0,gy):floodMission?padSurface(x,z):height(x,z))-1))*T.MathUtils.smoothstep(cableDeploy,0,1.1);hook.copy(anchor);hook.y-=cableLength;winchHook.position.copy(hook);cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
   if(cableDeploy>=1.1){cableDeploy=0;cableDown=true;winch.textContent='Retract';msg(timber?'Cargo hook ready. Hover 10–52 ft above the crate.':'Winch is down and will stay down. Hover within '+pickupRadius+' m of the survivor, at a safe height, to hoist.');}
  }
  if(cableDown&&!hoist){
+  rope.visible=winchHook.visible=true;
   craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);const cableLength=Math.min(25,Math.max(1,y-(maydayMission?Math.max(0,gy):floodMission?padSurface(x,z):height(x,z))-1));hook.copy(anchor);hook.y-=cableLength;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
   const pickupPoint=nightSearch&&!located?searchZone():target,distToPerson=Math.hypot(x-pickupPoint.x,z-pickupPoint.z),abovePerson=y-gy,stageAllowsPickup=medevacMission?medevacCanPickup(medevac):thinAirMission?thinAirPickup(thinAir,y-padTop)&&!grounded:rescueMission?rescue.phase==='pickup':!whiteout||missionStage===1||missionStage===3,tooHigh=abovePerson>(thinAirMission&&thinAir.phase==='upper'?8:id===4?12:16),tooLow=abovePerson<(thinAirMission&&thinAir.phase==='upper'?4:3),steady=(maydayMission?Math.hypot(vx-(maydayPose(rescue.selected,clock+.1,variation.boatSpeedMultiplier).x-target.x)*10,vz-(maydayPose(rescue.selected,clock+.1,variation.boatSpeedMultiplier).z-target.z)*10):Math.hypot(vx,vz))<=2.5&&Math.abs(vy)<=2;
   if(stageAllowsPickup&&(!nightSearch||located&&midnight.phase==='search'&&midnight.onboard<midnight.capacity)&&distToPerson<=(id===0&&stopIndex===0?pickupRadius*1.65:pickupRadius)&&!tooHigh&&!tooLow&&steady&&(carried+1)*loadKg<=air[2]&&(!groupRescue||rescue.onboard<rescue.capacity)){hoist=hoistDuration;pickupStart.copy(payload.position);if(rescueMission)rescueHoistOffset.copy(pickupStart).sub(anchor);msg(rescueMission?'Dispatch: Survivor attached. Winch retracting. Maintain clearance until survivor aboard.':timber?'Crate attached. Hold position while it lifts.':'Pickup zone reached. Survivor secured; winch retracting.');}
  }
- if(hoist){hoist=rescueMission?advanceRescueHoist(hoist,dt):Math.max(0,hoist-dt);const t=T.MathUtils.smoothstep(1-hoist/hoistDuration,0,1);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
+ if(hoist){rope.visible=winchHook.visible=true;hoist=rescueMission?advanceRescueHoist(hoist,dt):Math.max(0,hoist-dt);const t=T.MathUtils.smoothstep(1-hoist/hoistDuration,0,1);craft.updateMatrixWorld(true);anchor.copy(hoistMount);craft.localToWorld(anchor);
   if(rescueMission){const px=anchor.x+rescueHoistOffset.x*(1-t),pz=anchor.z+rescueHoistOffset.z*(1-t);payload.position.set(px,Math.max(floodMission?padSurface(px,pz):height(px,pz),anchor.y+T.MathUtils.lerp(rescueHoistOffset.y,-harnessHeight-.15,t)),pz);}
   else payload.position.set(T.MathUtils.lerp(pickupStart.x,anchor.x,t),T.MathUtils.lerp(pickupStart.y,Math.max(pickupStart.y,anchor.y-harnessHeight-(timber?3:.15)),t),T.MathUtils.lerp(pickupStart.z,anchor.z,t));
   hook.copy(payload.position);hook.y+=harnessHeight;winchHook.position.copy(hook);winchHook.visible=true;cableDelta.subVectors(hook,anchor);rope.position.copy(anchor).addScaledVector(cableDelta,.5);rope.scale.y=Math.max(.001,cableDelta.length());if(cableDelta.lengthSq()>1e-8)rope.quaternion.setFromUnitVectors(upAxis,cableDelta.normalize());
@@ -1163,11 +1167,11 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
  const lineOut=rope.visible;
  if(truckMission&&!recoveringAircraft)updateCargoGuidance(lineOut);
- if(hookShortcut.hidden===lineOut)hookShortcut.hidden=!lineOut;
- if(!lineOut&&viewIndex===hookIndex){viewIndex=previousView;resetView()}
+ const hookAvailable=canUseHookCamera();hookShortcut.hidden=!hookAvailable;
+ const restoredView=restoreFlightView(viewIndex,previousView,hookIndex,hookAvailable);if(restoredView!==viewIndex){viewIndex=restoredView;resetView()}
  const hookSelected=viewIndex===hookIndex;
  if(hookShortcut.getAttribute('aria-pressed')!==String(hookSelected)){
-  hookShortcut.setAttribute('aria-pressed',String(hookSelected));hookShortcut.textContent=hookSelected?'Back to flight':'Hook view';
+  hookShortcut.setAttribute('aria-pressed',String(hookSelected));hookShortcut.textContent=hookSelected?'Back to flight':'Hook view';hookShortcut.setAttribute('aria-label',hookSelected?'Return to previous flight view':'Switch to hook view');
  }
  const groundSpeed=Math.round(Math.hypot(vx,vz)*2.2369362920544);const inCockpit=views[viewIndex][0]==='Cockpit';
  if(thinAirMission&&views[viewIndex][0]==='Mountain overview'){camera.position.set(0,790,1150);camera.up.set(0,1,0);camera.lookAt(thinAirPeak.x,thinAirRoute.summit*.44,thinAirPeak.z);}
