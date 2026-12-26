@@ -90,7 +90,7 @@ export function buildFalcon(T,craft,details,{box,ell,tube,mesh,rotor}){
  const mount=new T.Group();mount.position.set(.16,1.02,4.97);mount.rotation.z=-Math.PI/2;craft.add(mount);
  const fan=new T.Group();mount.add(fan);
  mesh(new T.CylinderGeometry(.11,.11,.19,12),metal,0,0,0,fan);
- for(let j=0;j<2;j++){const b=box(dark,0,0,0,1.72,.05,.12,fan);b.rotation.y=j*Math.PI/2;}
+ box(dark,0,0,0,1.72,.05,.12,fan);
  tube(craft,[0,1.03,0],[0,1.52,0],.11,metal);
  rotor(0,1.55,0,4.35);
  tube(details,[0,.80,1.4],[0,1.16,1.52],.022,dark);

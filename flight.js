@@ -4,7 +4,7 @@ import {buildMedevacHospital,buildMedevacClinic} from './medevac-sites.mjs';
 import {medevacPads,medevacHospital,medevacClinic,medevacState,medevacObjective,medevacCanPickup,medevacPickup,medevacSkipOptional,medevacCriticalTick,medevacLanding,medevacPayout,medevacGuidance} from './medevac-chain.mjs';
 import {medevacThreatZones,medevacThreatState,medevacThreatStep,medevacDamagePerformance} from './medevac-threats.mjs?v=medevac-intel1';
 import {buildMedevacThreatPresence,createMedevacThreatFx} from './medevac-threat-fx.mjs?v=medevac-fx2';
-import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=medevac-polish2';
+import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=airframes1';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
 import {midnightHospital,midnightState,midnightPickup,midnightDepart,midnightLanding} from './midnight-rescue.mjs?v=rotor64';

@@ -25,7 +25,7 @@ export function buildAtlas(T,craft,details,{mesh,box,ell,tube,rotor}){
   for(const z of [-1.18,-.27,1.70]){const [a,b]=angle(-.48,.63);skin(S,z,z+.022,a,b,.032,seal);}
   const [a,b]=angle(-.48,-.45);skin(S,-1.18,1.72,a,b,.032,seal);
   for(const z of [-.49,1.30]){const p=falconPoint(S,z,sign>0?-.25:Math.PI+.25,.055);box(metal,...p,.055,.055,.20,details);}
-  ell(red,sign*1.08,-.55,1.15,.43,.26,1.03,craft);
+  ell(red,sign*1.25,-.52,.92,.53,.34,1.41,craft);
   const nav=ell(sign<0?0xff3838:0x37ff7b,sign*1.31,-.41,.92,.10,.08,.12,details);nav.material=new T.MeshBasicMaterial({color:sign<0?0xff3838:0x37ff7b});
   // Independent twin turbine cowls, intakes and exhausts below the rotor plane.
   ell(ivory,sign*.61,1.01,.47,.48,.30,1.23,craft);

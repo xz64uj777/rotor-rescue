@@ -5,7 +5,6 @@ import * as T from './assets/three.js';
 import {buildMedevacHospital,buildMedevacClinic} from './medevac-sites.mjs';
 import {medevacHospital,medevacClinic} from './medevac-chain.mjs';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs';
-import {ravenSurface} from './raven-airframe.mjs';
 
 function modelHelpers(scene,craft=scene){
  const materials=new Map(),cube=new T.BoxGeometry(1,1,1),orb=new T.SphereGeometry(1,16,12);
@@ -55,16 +54,16 @@ function fleetModel(id){
  const h=modelHelpers(scene,craft);
  const fan=fleetAirframe(T,craft,details,id,{...h,rotor:(x,y,z,r)=>fleetRotor(T,craft,id,h,x,y,z,r)});
  assert.ok(fan.isGroup);
- return craft.children.find(o=>o.isMesh&&o.geometry.getAttribute('color')?.count===73*49);
+ return craft;
 }
-test('Lifeline uses H145 family geometry but genuinely distinct white and red paint',()=>{
- assert.deepEqual(ravenSurface(.43,.38,.02,'me9'),ravenSurface(.43,.38,.02,'h145'));
- const h145=fleetModel(6),me9=fleetModel(7);
- assert.ok(h145&&me9);
- assert.deepEqual(h145.geometry.getAttribute('position').array,me9.geometry.getAttribute('position').array);
- const colors=me9.geometry.getAttribute('color'),red=new T.Color(0xd82734),white=new T.Color(0xf7faf9);
- const count=(c)=>{let n=0;for(let i=0;i<colors.count;i++)if(Math.hypot(colors.getX(i)-c.r,colors.getY(i)-c.g,colors.getZ(i)-c.b)<.0001)n++;return n;};
- assert.ok(count(white)>colors.count*.55,'predominantly white fuselage');
- assert.ok(count(red)>colors.count*.1,'visible red medical paint');
- assert.notDeepEqual(h145.geometry.getAttribute('color').array,colors.array);
+test('rescue fleet renders with a ducted H145, open-tail BK117 and wheeled A109',()=>{
+ for(const id of [0,2,5,6,7]){
+  const craft=fleetModel(id),meshes=[];
+  craft.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  assert.equal(meshes.some(o=>o.geometry.type==='TorusGeometry'),id===6);
+  if(id===7){
+   const tires=meshes.filter(o=>o.geometry.type==='CylinderGeometry'&&Math.abs(o.position.y-o.geometry.parameters.radiusTop+1.36)<.001);
+   assert.equal(tires.length,3);
+  }
+ }
 });

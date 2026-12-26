@@ -1,4 +1,4 @@
-import {refreshFleetPreviews} from './fleet-previews.mjs?v=medevac-polish2';
+import {refreshFleetPreviews} from './fleet-previews.mjs?v=airframes1';
 import {floodCapacity,floodTotal,floodProfile} from './middle-rescues.mjs?v=me9-test1';
 import {migrateFleetCare,conditionStatus,serviceQuote,serviceAircraft,applyFlightWear,completeCrewRecovery,recoveryAircraft} from './fleet-care.mjs?v=medevac-intel1';
 import {forwardBases,migrateForwardBases,buyForwardBase,missionForwardBase,migrateForwardLaunch,launchForwardBase,forwardReserve} from './forward-bases.mjs?v=rotor58';
@@ -8,7 +8,7 @@ import {dispatchUtterance} from './dispatch-radio.js?v=rotor51e';
 import {difficulties} from './contracts.js';
 import {contractSettlement,airliftDebrief} from './airlift-missions.mjs';
 import {showSpeaker} from './speaker.js?v=fold-polish2';
-import {fly} from './flight.js?v=crew-extract1';
+import {fly} from './flight.js?v=airframes1';
 import {fireAircraft} from './wildfire.mjs?v=rotor67';
 import {weatherPlan} from './flight-systems.mjs?v=rotor51';
 import {upgradeSpecs,migrateUpgrades,aircraftPerformance,buyUpgrade} from './aircraft-upgrades.mjs?v=me9-test1';
@@ -30,11 +30,11 @@ const levels=[
 ['Power Grid Construction','Eastern Transmission Corridor','Precision tower installation','city','Rain',5200,'Install three equipment modules on transmission towers at 92, 141 and 190 ft. The grid is isolated for construction. Work in crosswinds, avoid the tower structures and return to base. Loaner Skycrane provided.'],
 ['Mayday: Broken Ridge','Broken Ridge Highlands','Search, rescue & medevac','mountain','Rain',2800,'A light aircraft has gone down in the mountains. Locate the critical pilot, land safely nearby or winch them aboard and land at the field hospital. The survivors are scattered across the crash site, eastern valley and northwest ridge. Dispatch reveals another emergency beacon and a missing passenger with only a last known location. The missing passenger can be in a different place each flight. Extract each passenger and transfer them to medical care before returning to base. Any rescue-capable aircraft can fly; extra fuel is staged. A 400 CR bonus is available for getting the pilot to medical care within three minutes.'],
 ['Nightfall: Lost Patrol','Black Pine Forest','Night search & rescue','forest','Clear skies',3200,'Three hikers failed to return before dark. Dispatch has only their last known locations. Sweep each amber search zone for red emergency flares or repeating white flashlight flashes. An optional FLIR thermal camera upgrade helps spot exposed survivors without relying on their signals. Confirm with the helicopter searchlight, land on clear ground nearby or winch each person aboard and land at the illuminated field hospital. Locations change each flight. Rescue all three and return to base for an extra 500 CR.'],
-['Cable-Car Evacuation','Alpine Cableway','High-altitude gondola rescue','mountain','Storm',3600,'A cableway has stopped across the high saddle. Winch stranded passengers from two suspended gondolas and a far-side station, keeping below the cables and clear of towers. The Raven SAR-6 medium-lift helicopter is supplied for this mission. Bring all three passengers home together.'],
+['Cable-Car Evacuation','Alpine Cableway','High-altitude gondola rescue','mountain','Storm',3600,'A cableway has stopped across the high saddle. Winch stranded passengers from two suspended gondolas and a far-side station, keeping below the cables and clear of towers. The BK117 B-2 medium-lift helicopter is supplied for this mission. Bring all three passengers home together.'],
 ['Thin Air Rescue','Summit Valley','Altitude-limited mountain rescue','mountain','Clear skies',3800,'Rescue the lower climber and deliver them to base. Depart with supplies for a second climber stranded on the upper ledge. Watch for their flare and manage lift and fuel in thin air. Adapt your route if the helicopter struggles to climb. The summit is beyond your lift ceiling. Both climbers must reach base.'],
 ['Night Medevac Chain','Black Pine County','Night medical evacuation','forest','Clear skies',2200,'Three pre-located patients, two mandatory transfers. Pick up the critical patient at Ridge LZ, transfer at the field hospital, then collect the stable patient at Quarry pad and transfer at the clinic. Optional ridge pickup goes to base. Hostile activity is reported at Ridge LZ and along the direct run to the field hospital. Low, slow flight over those areas costs airframe integrity and fuel — there are no marked rings on the map.'],
 ['Wildfire Crew Extract','Pine Lake','Crew extraction','forest','Smoke',1600,'The ground crew camp is on the wrong side of a moving fire line. Get in, load the crew, and hand them off at the ranger station before the camp is overrun. Optional stranded lookout on the way home. This is extraction — not a water-drop attack.']];
-const fleet=[['Falcon H1',120,320,180,0],['Kestrel M4',165,420,148,850],['Atlas H7',210,900,205,1500],['Chinook CH-47',320,1400,190,2400],['Titan SC-64 Skycrane',320,3500,155,4500],['Raven SAR-6',250,520,198,2400],['Airbus H145',900,800,150,4200],['Lifeline ME-9',280,480,205,3100]];
+const fleet=[['Airbus H125',120,320,180,0],['Kestrel M4',165,420,148,850],['Sikorsky S-92',210,900,205,1500],['Chinook CH-47',320,1400,190,2400],['Titan SC-64 Skycrane',320,3500,155,4500],['BK117 B-2',250,520,198,2400],['Airbus H145',900,800,150,4200],['Agusta A109 Power',280,480,205,3100]];
 const activeAircraft=i=>Number.isInteger(i)&&i!==1&&!!fleet[i];
 const loads=[85,260,100,1200,110,220,110,110,85,750,950,1450,115,115,110,110,110,110];
 const aircraftAdvice=[
@@ -45,7 +45,7 @@ const aircraftAdvice=[
  [5,'Dedicated medical crew and room for the initial group of three. The H145 also qualifies; smaller aircraft can make multiple trips.'],
  [2,'Good water capacity and maneuverability. Heavier aircraft carry more water but take longer to fill.'],
  [5,'Dedicated medical crew and precise maritime hoisting. Choose a larger cabin for fewer trips or a smaller aircraft for agility.'],
- [6,'Two stretchers and one seated survivor; dual critical transfers pay a premium. Raven SAR-6 carries one critical and two seated survivors.'],
+ [6,'Two stretchers and one seated survivor; dual critical transfers pay a premium. BK117 B-2 carries one critical and two seated survivors.'],
  [2,'Extra fuel and lift reserve for the long mountain relay.'],
  [4,'Heavy-lift crane suited to the generator and pump.'],
  [4,'Heavy-lift crane for offshore equipment and precision placement.'],
@@ -54,7 +54,7 @@ const aircraftAdvice=[
  [0,'Light rescue helicopter for precise nighttime hovering.'],
  [5,'Fast medium-lift rescue helicopter with strong response, useful reserve fuel, and a precise winch.'],
  [0,'Light rescue helicopter with sufficient lift; extra fuel is staged for the altitude challenge.'],
- [7,'Lifeline ME-9: dedicated medical crew, two stretchers, responsive handling. Any suitable owned aircraft may fly.'],
+ [7,'Agusta A109 Power: dedicated medical crew, two stretchers, responsive handling. Any suitable owned aircraft may fly.'],
  [2,'Fast response and enough cabin for a full camp crew. Any suitable owned aircraft may fly.']
 ];
 const loanerMission=i=>[3,9,10,11,14].includes(i);

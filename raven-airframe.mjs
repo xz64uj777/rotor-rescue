@@ -120,29 +120,39 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   // Rear clamshell door split and hinge line follow the curved cabin surface.
   for(const theta of [Math.PI*.5,Math.PI*1.5])for(let z=1.72;z<2.46;z+=.10){const p=sampleCabin(z,theta,.018),q=sampleCabin(Math.min(z+.1,2.48),theta,.018);tube(details,p,q,.012,dark);}
  }
+ if(h145){
  const duct=mesh(new T.TorusGeometry(.60,.145,14,48),orange,0,ductY,ductZ,craft);duct.rotation.y=Math.PI/2;duct.scale.y=1.12;
  const lining=mesh(new T.TorusGeometry(.48,.035,10,40),dark,0,ductY,ductZ,craft);lining.rotation.y=Math.PI/2;lining.scale.y=1.12;
+ }
  // Fin above/below the duct with tapered leading edge.
  function fin(points,thickness){
   const s=new T.Shape();points.forEach(([z,y],i)=>i?s.lineTo(z,y):s.moveTo(z,y));s.closePath();
   const g=new T.ExtrudeGeometry(s,{depth:thickness,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:2,steps:1});
   const m=new T.Mesh(g,new T.MeshStandardMaterial({color:orange,roughness:.38,metalness:.10}));m.rotation.y=-Math.PI/2;m.position.x=thickness/2;m.castShadow=true;craft.add(m);
  }
+ if(h145){
  fin([[4.22,1.22],[4.69,1.98],[5.10,1.98],[5.02,1.24]],.15);
  fin([[4.48,-.04],[4.58,-.28],[4.97,-.29],[5.16,.16]],.12);
+ }else{
+  fin([[4.20,.54],[4.64,1.67],[5.04,1.72],[4.97,.50]],.13);
+ }
  for(const side of [-1,1]){
+  if(!h145)box(orange,side*1.24,.69,4.28,.08,.62,.46,craft);
   const stab=box(orange,side*.64,.53,4.26,1.23,.095,.40,craft);stab.rotation.y=side*.14;
   const nav=ell(side<0?0xff332b:0x29ff89,side*1.22,.54,4.27,.07,.045,.08,craft);
   nav.material=new T.MeshBasicMaterial({color:side<0?0xff332b:0x29ff89});
  }
- const fanMount=new T.Group();fanMount.position.set(0,ductY,ductZ);fanMount.rotation.z=-Math.PI/2;craft.add(fanMount);
+ const fanMount=new T.Group();fanMount.position.set(h145?0:.19,h145?ductY:1.12,ductZ);fanMount.rotation.z=-Math.PI/2;craft.add(fanMount);
  const fan=new T.Group();fanMount.add(fan);
  const fanHub=mesh(new T.CylinderGeometry(.11,.11,.24,16),metal,0,0,0,fan);
+ if(!h145){box(dark,0,0,0,1.78,.055,.14,fan);}
+ else{
  for(let i=0;i<10;i++){
   const b=new T.Group();b.rotation.y=i*Math.PI/5+(i%2?.035:-.035);fan.add(b);
   const blade=box(0x4c585d,.29,0,0,.36,.045,.085,b);blade.rotation.x=.30;
  }
  const fanDisc=new T.Mesh(new T.CircleGeometry(.475,40),new T.MeshBasicMaterial({color:0x71828b,transparent:true,opacity:.10,side:T.DoubleSide,depthWrite:false}));fanDisc.rotation.x=-Math.PI/2;fanMount.add(fanDisc);
+ }
  // External rescue hoist housing and its mounting bracket. The active simulated
  // winch cable stays at the existing gameplay attachment point.
  tube(craft,[1.03,.66,.55],[1.47,.89,.55],.075,metal);
@@ -162,7 +172,7 @@ export function buildRaven(T,craft,details,{mesh,box,ell,tube,rotor},variant='ra
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
   const ctx=canvas.getContext('2d');
   if(ctx){
-   ctx.clearRect(0,0,512,128);ctx.fillStyle='#283b43';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText(medevac?'NIGHT MEDEVAC':'ROTOR RESCUE',256,53);ctx.font='bold 34px sans-serif';ctx.fillText(medevac?'LIFELINE ME-9':h145?'AIRBUS H145':'RAVEN  SAR-6',256,103);
+   ctx.clearRect(0,0,512,128);ctx.fillStyle='#283b43';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText(medevac?'NIGHT MEDEVAC':'ROTOR RESCUE',256,53);ctx.font='bold 34px sans-serif';ctx.fillText(medevac?'LIFELINE ME-9':h145?'AIRBUS H145':'BK117 B-2',256,103);
    const texture=new T.CanvasTexture(canvas);if(T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
    const marking=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
    for(const side of [-1,1]){
