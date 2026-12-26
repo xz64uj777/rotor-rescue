@@ -229,3 +229,8 @@ button:disabled{opacity:.58;cursor:default}
  #flight .flighttip,#flight .winch-status{top:155px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+/* Wrapped mission and instrument text can make the HUD taller than its nominal row. */
+#flight .flighttip{top:max(var(--hud-row),var(--hud-bottom,0px))}
+@media(max-height:460px) and (min-width:561px){#flight .flighttip{top:max(108px,var(--hud-bottom,0px))}}
+@media(max-width:760px) and (max-height:460px) and (min-width:561px){#flight .flighttip{top:max(155px,var(--hud-bottom,0px))}}
