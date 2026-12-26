@@ -1,9 +1,8 @@
 // Bell 206 JetRanger-inspired visual airframe (fleet index 0).
-// Flight origin, skid clearance, rotor radius (~4.35), cockpit camera and
-// centreline geometry stay on the existing datum used by flight.js.
+// High-contrast white + civil blue so the redesign is obvious vs old cream/orange Falcon.
+// Flight origin, skid clearance, rotor radius (~4.35) unchanged.
 
 export const falconSections = [
-  // Nose bubble -> cabin -> aft taper (z, half-width, half-height, center-y)
   [-2.15, 0.02, 0.04, -0.12],
   [-1.95, 0.38, 0.42, -0.08],
   [-1.65, 0.72, 0.68, 0.02],
@@ -29,7 +28,6 @@ export function falconPoint(sections, z, theta, offset = 0) {
   const a = sections[i - 1],
     b = sections[i],
     t = (z - a[0]) / (b[0] - a[0]);
-  // Bubble-like cabin: rounder greenhouse (JetRanger).
   const c = Math.cos(theta),
     q = Math.sin(theta),
     p = 0.72;
@@ -72,23 +70,19 @@ export function falconSurface(sections, z0, z1, a0, a1, offset = 0, closed = fal
   return { positions, indices };
 }
 
-/**
- * Bell 206 JetRanger visual build.
- * White/blue civil scheme, single roof turbine, 2-blade teetering rotor,
- * classic skid gear (skids from fleet-models falconSkids).
- */
 export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) {
-  const paint = 0xf4f1ea;
-  const accent = 0x1e4f8c;
-  const metal = 0x8a9294;
-  const dark = 0x2a3338;
-  const glass = 0x2a4554;
-  const material = (color, roughness = 0.42, metalness = 0.1) =>
+  // High contrast vs old Falcon (cream + orange 0xe86d25)
+  const paint = 0xffffff; // pure white body
+  const accent = 0x0b3d8c; // strong JetRanger blue
+  const metal = 0x9aa3a6;
+  const dark = 0x1a2226;
+  const glass = 0x1a3344;
+  const material = (color, roughness = 0.38, metalness = 0.08) =>
     new T.MeshStandardMaterial({ color, roughness, metalness, side: T.DoubleSide });
   const skin = material(paint);
-  const stripe = material(accent, 0.4, 0.08);
-  const window = material(glass, 0.14, 0.42);
-  const seal = material(dark, 0.7, 0.04);
+  const stripe = material(accent, 0.35, 0.06);
+  const window = material(glass, 0.12, 0.45);
+  const seal = material(dark, 0.75, 0.04);
   const S = falconSections;
 
   function surface(sections, z0, z1, a0, a1, offset, mat, closed = false, parent = craft) {
@@ -104,10 +98,11 @@ export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) 
 
   surface(S, -2.15, 1.95, 0, tau, 0, skin, true);
 
+  // Wide blue cheat line mid-cabin (very visible)
   for (const sign of [-1, 1]) {
-    const a0 = sign > 0 ? -0.22 : Math.PI - 0.05,
-      a1 = sign > 0 ? 0.05 : Math.PI + 0.22;
-    surface(S, -1.4, 1.35, Math.min(a0, a1), Math.max(a0, a1), 0.018, stripe);
+    const a0 = sign > 0 ? -0.38 : Math.PI - 0.12,
+      a1 = sign > 0 ? 0.12 : Math.PI + 0.38;
+    surface(S, -1.55, 1.45, Math.min(a0, a1), Math.max(a0, a1), 0.022, stripe);
   }
 
   for (const sign of [-1, 1]) {
@@ -127,29 +122,23 @@ export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) 
       const [c, d] = angle(low + 0.04, high - 0.04);
       surface(S, z0 + 0.04, z1 - 0.04, c, d, 0.034, window);
     }
-    for (const [z0, z1] of [
-      [-1.1, -0.2],
-      [-0.15, 0.8]
-    ]) {
-      const [a, b] = angle(-0.72, -0.68);
-      surface(S, z0, z1, a, b, 0.022, seal);
-    }
     const nav = ell(
-      sign < 0 ? 0xff3435 : 0x33ff83,
+      sign < 0 ? 0xff2222 : 0x22ff66,
       sign * 0.88,
       -0.22,
       0.55,
-      0.06,
-      0.06,
-      0.08,
+      0.07,
+      0.07,
+      0.09,
       craft
     );
-    nav.material = new T.MeshBasicMaterial({ color: sign < 0 ? 0xff3435 : 0x33ff83 });
+    nav.material = new T.MeshBasicMaterial({ color: sign < 0 ? 0xff2222 : 0x22ff66 });
   }
 
   surface(S, -1.95, -1.35, -0.55, 0.55, 0.028, seal);
   surface(S, -1.9, -1.4, -0.48, 0.48, 0.04, window);
 
+  // Engine cowling in blue-gray (not orange)
   const cowling = [
     [-0.35, 0.1, 0.06, 0.92],
     [-0.1, 0.28, 0.18, 1.0],
@@ -158,7 +147,7 @@ export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) 
     [1.2, 0.24, 0.15, 0.96],
     [1.4, 0.12, 0.08, 0.9]
   ];
-  surface(cowling, -0.35, 1.4, 0, tau, 0, material(0xd8d6d0, 0.35, 0.2), true);
+  surface(cowling, -0.35, 1.4, 0, tau, 0, material(0x5a6a7a, 0.4, 0.25), true);
   for (const sign of [-1, 1]) {
     ell(dark, sign * 0.22, 0.98, -0.15, 0.12, 0.08, 0.06, details);
   }
@@ -175,7 +164,8 @@ export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) 
     [5.0, 0.07, 0.08, 0.58]
   ];
   surface(boom, 1.5, 5.0, 0, tau, 0, skin, true);
-  surface(boom, 1.7, 4.7, -0.12, 0.12, 0.015, stripe);
+  // Thick blue stripe full length of boom
+  surface(boom, 1.55, 4.9, -0.25, 0.25, 0.02, stripe);
 
   const fin = [
     [4.15, 0.03, 0.1, 0.62],
@@ -188,7 +178,7 @@ export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) 
   for (const sign of [-1, 1]) {
     const stab = box(paint, sign * 0.42, 0.55, 3.85, 0.82, 0.06, 0.36, craft);
     stab.rotation.y = sign * 0.1;
-    box(accent, sign * 0.72, 0.55, 3.88, 0.16, 0.065, 0.32, craft);
+    box(accent, sign * 0.72, 0.55, 3.88, 0.2, 0.07, 0.34, craft);
   }
 
   const mount = new T.Group();
