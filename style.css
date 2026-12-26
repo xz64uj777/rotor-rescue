@@ -115,7 +115,7 @@
 }
 #flight .flight-readouts > div:nth-child(2) {
  left: auto;
- right: max(10px, env(safe-area-inset-right));
+ right: calc(150px + env(safe-area-inset-right));
  text-align: right;
  border-inline: 0 solid #a7efd7;
  border-inline-end-width: 2px;
