@@ -101,3 +101,131 @@
 #flight .hud #medevacIntegrity{display:inline-block;font-size:12px;font-weight:800;line-height:1.15;padding:3px 7px;border:1px solid #ffdfac66;border-radius:5px;background:#29291ce8;color:#ffdfac;white-space:normal;font-variant-numeric:tabular-nums}
 #flight .hud #medevacIntegrity[data-under-fire=true]{background:#7b2c26;color:#fff2e8;border-color:#ff9690}
 @media(max-width:560px){#flight .hud #medevacIntegrity{font-size:13px;padding:4px 6px;max-width:145px}}
+
+/* Final Fold polish: shared readable surfaces, with flight controls left in place. */
+:root {
+  --rr-text:#1b2925; --rr-muted:#48594f; --rr-surface:#fff; --rr-border:#c7d1c8;
+  --rr-accent:#ad4619; --rr-accent-active:#8e3511; --rr-flight:#122822f2;
+  --rr-flight-border:#95b1a4a6; --rr-flight-muted:#d0e5db; --rr-radius:10px;
+}
+body{background:#f2f4ef;color:var(--rr-text);font-size:15px;line-height:1.45}
+header,.cardtop,.meta,.footer{border-color:var(--rr-border)}
+.navwrap{gap:clamp(10px,2.6vw,36px)}
+.tools button,.modal .close{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--rr-border);border-radius:var(--rr-radius);background:var(--rr-surface)}
+nav button,.textbtn{min-height:44px;font-size:14px;color:var(--rr-muted)}
+nav .active,.brand span{color:var(--rr-accent)}
+.balance{font-size:14px;color:#493d24;padding:9px}
+.primary,.secondary{min-height:44px;font-size:14px;line-height:1.25;padding:12px 16px;border-radius:var(--rr-radius);text-align:center}
+.primary{background:var(--rr-accent);color:#fff}
+.primary:hover,.primary:active{background:var(--rr-accent-active)}
+.secondary{color:var(--rr-text);border-color:var(--rr-border)}
+.secondary:hover{background:#e8eee8}
+button:disabled{opacity:.58;cursor:default}
+.panel,.mission,.shopitem{border-color:var(--rr-border)}
+.eyebrow,.micro,.status,.missionbody .micro,.code,.stats small,.meta,.footer,.shopitem p,.copy{color:var(--rr-muted)}
+.eyebrow,.micro,.status,.missionbody .micro,.cardtop{font-size:11px;letter-spacing:.75px}
+.meta,.stats small,.footer{font-size:12px}
+.hero .micro,.hero p{color:#f7faf6}
+.hero p,.copy,.shopitem p{font-size:15px;line-height:1.55}
+.hero .tag{background:var(--rr-accent)}
+.chip{font-size:11px;color:#235b36;background:#e2efe4}
+.stats strong,.money{font-size:14px}
+.modalback{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.modal{width:min(570px,100%);max-height:calc(100dvh - max(24px,env(safe-area-inset-top) + env(safe-area-inset-bottom)));padding:clamp(15px,3vw,26px);border:1px solid var(--rr-border);background:var(--rr-surface);color:var(--rr-text);border-radius:14px;overscroll-behavior:contain;scrollbar-gutter:stable;font-size:15px}
+.modal>.row:first-child{position:sticky;top:0;z-index:2;background:var(--rr-surface);padding:4px 0 10px;border-bottom:1px solid var(--rr-border)}
+.modal h2{font-size:clamp(28px,5vw,35px)}
+.modal label{min-height:44px;gap:12px;margin:10px 0;line-height:1.35}
+.modal label>span{min-width:40%;display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.modal select{min-height:44px;max-width:57%;min-width:0;padding:8px;border-radius:8px;color:var(--rr-text);border-color:var(--rr-border)}
+.modal input[type=checkbox]{appearance:none;width:30px;height:30px;flex:none;border:2px solid #7b8f81;border-radius:6px;background:white;margin:7px;display:grid;place-items:center;cursor:pointer}
+.modal input[type=checkbox]:checked{background:#276343;border-color:#276343}
+.modal input[type=checkbox]:checked:after{content:'✓';font-size:22px;font-weight:800;color:white}
+.modal input[type=range]{min-width:0;width:clamp(94px,25vw,150px);height:44px;accent-color:var(--rr-accent)}
+.modal small{font-size:13px;line-height:1.45;color:var(--rr-muted)}
+.modal output{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.modal .actions{flex-wrap:wrap;justify-content:flex-start;gap:8px}
+.modal .actions>button{flex:1 1 150px}
+.modal>.primary,.modal>.secondary{margin:6px 6px 6px 0}
+.modal .restart-flight{color:#96372e;border-color:#c98a83;background:#fff6f4}
+.modal .restart-flight:active{background:#f9ded8}
+.modal .money{color:#235b36;font-weight:800;font-size:19px}
+.route-card{min-height:44px;border-color:var(--rr-border)}
+.route-card small,.route-card span{font-size:13px;color:var(--rr-muted)}
+.route-card.selected{border-color:var(--rr-accent)}
+.route-card[aria-pressed=true]::after{color:var(--rr-accent);font-size:11px}
+@media(max-width:700px){
+ .navwrap{gap:0}.tools{gap:5px}.navwrap,main{width:94%}
+ nav{height:48px}.status{font-size:10px;letter-spacing:0;text-align:right}
+ .intro{gap:8px}.intro h1{font-size:clamp(31px,5.5vw,36px)}
+ .brand{font-size:23px}.emblem{width:32px;height:32px;margin-right:5px}
+ .balance{font-size:12px;padding:5px 7px}.balance svg{width:14px}
+ .tools button{width:44px;height:44px}
+}
+@media(max-width:380px){.brand{font-size:20px}.emblem{width:27px;height:27px}.emblem svg{width:22px;height:22px}.tools{gap:3px}.balance{padding:5px}}
+/* Keep the center of the flight view open: readouts stay at the left, map at the
+   right, and the existing thrust, yaw, winch, hover and camera anchors stay put. */
+#flight{--hud-row:56px;--status-top:118px;--readout-width:112px;--winch-width:208px}
+#flight .hud{display:flex;flex-wrap:nowrap;align-items:stretch;gap:6px;pointer-events:none}
+#flight .hud>*{pointer-events:auto;min-width:0}
+#flight .hud>div,#flight .hud button,#flight .flighttip,#flight .flight-readouts>div,#flight .winch-status,#flight .flightmap button,#flight .flightmap #flightMapBody,#flight .winch-stack button,#flight .camera-tools button,#flight>.flight-axis,#flight .flightactions button,#flight .sling-panel,.tilt-panel,.pad button{background:var(--rr-flight);border:1px solid var(--rr-flight-border);border-radius:var(--rr-radius);color:#fff}
+#flight .hud .flight-mission{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:5px 9px;max-width:32%;font-size:11px;line-height:1.25}
+#flight .hud .flight-mission b{font-size:12px;overflow-wrap:anywhere}
+#flight #stage{color:var(--rr-flight-muted);font-size:11px}
+#flight .hud #instruments{align-self:stretch;gap:3px 9px;max-width:none;font-size:12px;padding:5px 8px;margin-left:auto;margin-right:0;flex-shrink:1;white-space:normal;line-height:1.25}
+#flight .hud button,#flight .flightmap button,#flight .flightactions button,#flight .winch-stack button,#flight .camera-tools button{min-height:44px;min-width:44px;font-size:13px}
+#flight .hud #pause{margin:0;flex:0 0 44px}
+#flight .hud #flightOptions{margin:0}
+#flight .hud #medevacIntegrity{font-size:13px;padding:4px 7px;max-width:none}
+#flight .flighttip{top:var(--hud-row);max-width:calc(100% - 2 * 120px);width:max-content;padding:8px 12px;font-size:13px;line-height:1.35;pointer-events:none}
+#flight .flight-readouts{top:var(--status-top);gap:5px;max-width:var(--readout-width)}
+#flight .flight-readouts>div{min-width:0;padding:6px 8px}
+#flight .flight-readouts span,.winch-status-heading span,.winch-metrics span{color:var(--rr-flight-muted);font-size:10px;letter-spacing:.2px}
+#flight .flight-readouts strong{font-size:19px}
+#flight .flight-readouts .flight-fuel strong{font-size:15px}
+#flight .winch-status{top:calc(var(--status-top) + 166px);width:var(--winch-width);padding:8px 9px;line-height:1.3;box-shadow:none}
+#flight .winch-status-heading strong,#flight .winch-metrics strong,#flight .winch-cue{font-size:12px}
+#flight .winch-metrics{grid-template-columns:1fr 1fr}
+#flight .winch-metrics strong{white-space:normal}
+#flight .flightmap{top:var(--status-top)}
+#flight .flightmap small{font-size:11px}
+#flight .winch-stack button[data-key]{background:#a94918}
+#flight .winch-stack button:disabled{opacity:.65;background:#33453c}
+#flight .camera-tools #hookCameraView[aria-pressed=true]{background:#a94918}
+#flight .flightactions{top:calc(var(--hud-row) + 52px)}
+#flight .flight-axis{font-size:12px}
+#flight .axis-track{background:#0b211c}
+#flight .axis-track:before{background:#a5bcb0}
+#flight .action-cue,#flight .boundary-cue{font-size:12px}
+@media(max-width:760px){
+ #flight{--hud-row:100px;--status-top:170px;--readout-width:104px;--winch-width:170px}
+ #flight .hud{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;grid-auto-rows:minmax(44px,auto);align-items:stretch;gap:3px}
+ #flight .hud #pause{grid-row:1;grid-column:1}
+ #flight .hud .flight-mission{display:flex;grid-row:1;grid-column:2;max-width:none;font-size:10px;padding:4px 6px}
+ #flight .hud #flightSoundToggle{grid-row:1;grid-column:3}
+ #flight .hud #flightOptions{grid-row:1;grid-column:4;padding:5px 7px}
+ #flight .hud #instruments{grid-row:2;grid-column:1/-1;flex-direction:row;align-items:center;justify-content:center;margin:0;padding:4px 6px}
+ #flight .flighttip{max-width:calc(100% - 24px);font-size:12px}
+ #flight .flight-readouts strong{font-size:17px}
+ #flight .flightmap #flightMapBody{width:clamp(105px,24vw,150px)}
+ #flight .winch-status{padding:7px;line-height:1.25}
+ #flight .winch-metrics{gap:4px}
+ #flight .winch-metrics strong{font-size:11px}
+ #flight .flightactions{top:calc(var(--hud-row) + 58px)}
+}
+@media(max-height:460px) and (min-width:561px){
+ #flight{--hud-row:56px;--status-top:108px}
+ #flight .hud .flight-mission{max-width:28%}
+ #flight .flight-readouts{top:var(--hud-row);max-width:none;gap:4px;display:flex}
+ #flight .flight-readouts>div{padding:4px 6px}
+ #flight .flight-readouts strong{font-size:15px}
+ #flight .flighttip{top:108px;left:50%;transform:translateX(-50%);max-width:44%;font-size:12px}
+ #flight .flightmap{top:var(--hud-row)}
+ #flight .winch-status{top:112px;width:min(190px,27vw);left:10px}
+ #flight .flightactions{top:var(--hud-row);left:auto;right:90px;transform:none}
+}
+@media(max-width:760px) and (max-height:460px) and (min-width:561px){
+ #flight{--hud-row:100px;--status-top:153px}
+ #flight .hud .flight-mission{max-width:none}
+ #flight .flighttip,#flight .winch-status{top:155px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}

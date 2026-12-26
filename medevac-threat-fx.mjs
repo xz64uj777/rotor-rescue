@@ -27,14 +27,13 @@ export function buildMedevacThreatPresence(T, { scene, box, height }, zones) {
     const cell = new T.Group();
     cell.position.set(zone.x, 0, zone.z);
     root.add(cell);
-    const g0 = height(zone.x, zone.z);
     // Offset to the side of the pad/route so the LZ stays clear.
     const side = zone.id === 'ridge-lz' ? 1 : -1;
-    vehicle(box, cell, side * 14, g0, 8);
-    vehicle(box, cell, side * 18, g0, -6);
-    person(box, cell, side * 11, g0, 5);
-    person(box, cell, side * 12.5, g0, 3.2);
-    person(box, cell, side * 16, g0, -3.5);
+    vehicle(box, cell, side * 14, height(zone.x + side * 14, zone.z + 8), 8);
+    vehicle(box, cell, side * 18, height(zone.x + side * 18, zone.z + -6), -6);
+    person(box, cell, side * 11, height(zone.x + side * 11, zone.z + 5), 5);
+    person(box, cell, side * 12.5, height(zone.x + side * 12.5, zone.z + 3.2), 3.2);
+    person(box, cell, side * 16, height(zone.x + side * 16, zone.z + -3.5), -3.5);
     // Low posts (no rings) so tracers have a readable origin at night.
     for (const [px, pz] of [
       [side * 12, 4],
@@ -60,17 +59,14 @@ function makeTracer(T, scene) {
   });
   const line = new T.Line(geo, mat);
   line.visible = false;
+  line.frustumCulled = false;
   scene.add(line);
   return { line, positions, geo, mat, life: 0 };
 }
 
-function playHitTick(audioEnabled) {
-  if (!audioEnabled) return;
+function playHitTick(ctx) {
+  if (!ctx) return;
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!playHitTick.ctx || playHitTick.ctx.state === 'closed') playHitTick.ctx = new AC();
-    const ctx = playHitTick.ctx;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const t0 = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -98,10 +94,10 @@ function playHitTick(audioEnabled) {
  * Runtime FX: sparse tracers toward the aircraft while exposed, hit ticks on damage.
  * Call update every flight frame; dispose on mission end.
  */
-export function createMedevacThreatFx(T, { scene }) {
+export function createMedevacThreatFx(T, { scene, height = () => 0, env = globalThis }) {
   const pool = Array.from({ length: 6 }, () => makeTracer(T, scene));
   let cooldown = 0;
-  let hitCooldown = 0;
+  let hitCooldown = 0, pendingDamage = 0, audioContext = null, muted = false, disposed = false;
 
   function spawnTracer(from, to) {
     const slot = pool.find((p) => p.life <= 0) || pool[0];
@@ -124,7 +120,13 @@ export function createMedevacThreatFx(T, { scene }) {
 
   return {
     update({ zone, intensity = 0, aircraft, dt = 0, damageDelta = 0, audioEnabled = true }) {
+      if (disposed) return;
       const step = Math.max(0, dt);
+      if (!audioEnabled) {
+        pendingDamage = 0;
+        if (!muted && audioContext) { try { audioContext.suspend().catch(() => {}); } catch (_) {} }
+      }
+      muted = !audioEnabled;
       cooldown = Math.max(0, cooldown - step);
       hitCooldown = Math.max(0, hitCooldown - step);
 
@@ -139,31 +141,39 @@ export function createMedevacThreatFx(T, { scene }) {
         const rate = 0.35 + intensity * 1.1;
         if (cooldown <= 0) {
           cooldown = 1 / rate;
-          const ang = Math.random() * Math.PI * 2;
-          const r = 8 + Math.random() * Math.max(6, zone.radius * 0.35);
-          const fx = zone.x + Math.cos(ang) * r;
-          const fz = zone.z + Math.sin(ang) * r;
+          const side = zone.id === 'ridge-lz' ? 1 : -1;
+          const [px, pz] = [[12, 4], [15, -2], [9, -5]][Math.floor(Math.random() * 3)];
+          const fx = zone.x + side * px, fz = zone.z + pz;
           spawnTracer(
-            { x: fx, y: (aircraft.y || 12) * 0.12 + 1.4, z: fz },
+            { x: fx, y: height(fx, fz) + 1.1, z: fz },
             { x: aircraft.x, y: aircraft.y, z: aircraft.z }
           );
         }
       }
 
-      if (damageDelta > 0.02 && hitCooldown <= 0) {
-        hitCooldown = 0.09;
-        playHitTick(audioEnabled);
+      // Damage is tiny per frame at 60+ fps; accumulate instead of dropping it.
+      pendingDamage = zone && audioEnabled ? pendingDamage + Math.max(0, damageDelta) : 0;
+      if (pendingDamage >= 0.02 && hitCooldown <= 0) {
+        pendingDamage = 0;
+        hitCooldown = 0.16;
+        try {
+          const AC = env.AudioContext || env.webkitAudioContext;
+          if (AC && (!audioContext || audioContext.state === 'closed')) audioContext = new AC();
+          playHitTick(audioContext);
+        } catch (_) { /* audio unavailable */ }
       }
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       for (const slot of pool) {
         scene.remove(slot.line);
         slot.geo.dispose();
         slot.mat.dispose();
       }
-      if (playHitTick.ctx) {
-        playHitTick.ctx.close().catch(() => {});
-        playHitTick.ctx = null;
+      if (audioContext) {
+        try { audioContext.close().catch(() => {}); } catch (_) {}
+        audioContext = null;
       }
     }
   };
