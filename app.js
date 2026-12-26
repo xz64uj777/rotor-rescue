@@ -8,7 +8,7 @@ import {dispatchUtterance} from './dispatch-radio.js?v=rotor51e';
 import {difficulties} from './contracts.js';
 import {contractSettlement,airliftDebrief} from './airlift-missions.mjs';
 import {showSpeaker} from './speaker.js?v=fold-polish2';
-import {fly} from './flight.js?v=crew-extract1';
+import {fly} from './flight.js?v=recovery1';
 import {fireAircraft} from './wildfire.mjs?v=rotor67';
 import {weatherPlan} from './flight-systems.mjs?v=rotor51';
 import {upgradeSpecs,migrateUpgrades,aircraftPerformance,buyUpgrade} from './aircraft-upgrades.mjs?v=me9-test1';
