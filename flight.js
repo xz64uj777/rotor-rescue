@@ -34,7 +34,7 @@ import {yawCommand,precisionProfile,slingStress,suspendedVelocity,flightMomentum
 import {adjustCable} from './sling-cable.js?v=rotor50';
 import {createDispatchRadio} from './dispatch-radio.js?v=rotor51e';
 import { createRotorAudio } from './rotor-audio.js?v=rotor28';
-import {showSpeaker} from './speaker.js';
+import {showSpeaker} from './speaker.js?v=fold-polish2';
 import {flightControls} from './controls.js?v=flight-refinement1';
 import {selectEngine} from './engine.js?v=rotor19';
 import {thinAirFlight,thinAirRoute,thinAirElevationFt} from './thin-air-physics.mjs?v=20k4';

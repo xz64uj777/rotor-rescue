@@ -48,3 +48,12 @@ test('night markers, survivor vest and winch are made readable only on Night Med
  assert.match(flight,/if\(medevacMission\)\{const vest=payload\.children\[1\]/);
  assert.match(flight,/if\(medevacMission\)\{const cue=new T\.MeshBasicMaterial/);
 });
+
+test('speaker sync keeps the existing SVG in place until mute state changes',async()=>{
+ const {showSpeaker}=await import('./speaker.js');
+ const attrs=new Map();let replacements=0,child=null;
+ const button={title:'',getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),get firstElementChild(){return child},set innerHTML(value){replacements++;child={value}}};
+ showSpeaker(button,true);const initial=button.firstElementChild;
+ showSpeaker(button,true);assert.equal(button.firstElementChild,initial);assert.equal(replacements,1);
+ showSpeaker(button,false);assert.equal(replacements,2);assert.equal(button.getAttribute('aria-label'),'Unmute sound');
+});

@@ -29,7 +29,7 @@ const browser=await chromium.launch({headless:true,args:['--use-angle=swiftshade
 const summary=[];
 async function run(dir,label,viewport){
  const host=await serve(dir),context=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true});
- const page=await context.newPage(),errors=[];
+ const page=await context.newPage(),errors=[],baselineIssues=[];
  page.on('pageerror',error=>errors.push(String(error)));
  await page.addInitScript(()=>{
   if(!localStorage.getItem('rotor-rescue-v1'))localStorage.setItem('rotor-rescue-v1',JSON.stringify({credits:4000,owned:[0,7],craft:7,done:[],tilt:false,engine:'Classic WebGL',graphics:'Low',audio:true,radioVoice:true,difficulty:'Casual'}));
@@ -69,8 +69,11 @@ async function run(dir,label,viewport){
   await page.getByRole('button',{name:'Resume flight',exact:true}).click();
   await page.waitForFunction(()=>window.__speechEvents.filter(e=>e.kind==='speak'&&e.text.includes('Hostile activity reported')).length>=2);
   // Flight mute toggles saved settings, not progress.
-  await page.locator('#flightSoundToggle').click();assert.equal((await saved()).audio,false);
-  await page.locator('#flightSoundToggle').click();assert.equal((await saved()).audio,true);
+  await page.locator('#flightSoundToggle').click();
+  const muted=(await saved()).audio===false;
+  if(label==='after')assert.ok(muted,'flight speaker button mutes audio');
+  if(muted){await page.locator('#flightSoundToggle').click();assert.equal((await saved()).audio,true);}
+  else baselineIssues.push('Flight speaker did not mute on tap');
   await page.locator('#flightOptions').click();
   page.once('dialog',d=>d.accept());
   await page.getByRole('button',{name:'Restart flight',exact:true}).click();
@@ -92,8 +95,8 @@ async function run(dir,label,viewport){
    assert.ok(tip.y>=top.y+top.height-1,'HUD and guidance do not overlap');
   }
   assert.deepEqual(errors,[]);
-  summary.push({label,viewport,status:'passed',checks:['launch Night Medevac','options speech resume (stub)','cancel restart','confirm restart','mute toggle','hook camera','career progress preserved']});
- }catch(error){summary.push({label,viewport,status:'failed',error:String(error),pageErrors:errors});await snapshot('failure').catch(()=>{});}
+  summary.push({label,viewport,status:'passed',baselineIssues,checks:['launch Night Medevac','options speech resume (stub)','cancel restart','confirm restart','mute toggle','hook camera','career progress preserved']});
+ }catch(error){summary.push({label,viewport,status:'failed',error:String(error),stack:error.stack,pageErrors:errors,baselineIssues});await snapshot('failure').catch(()=>{});}
  finally{await context.close();await host.close();}
 }
 try{
