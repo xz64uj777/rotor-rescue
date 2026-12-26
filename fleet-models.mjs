@@ -1,15 +1,16 @@
 // Shared flight and hangar model geometry. No aircraft handling or mission logic.
-import {buildFalcon} from './falcon-airframe.mjs?v=rotor83';
+import {buildFalcon} from './falcon-airframe.mjs?v=bell206-1';
 import {buildAtlas} from './atlas-airframe.mjs?v=rotor83';
 import {buildChinook,buildSkycrane} from './heavy-airframes.mjs?v=rotor85';
 import {buildRaven} from './raven-airframe.mjs?v=medevac-polish2';
 export function fleetRotor(T,craft,id,{mesh,box,tube},x,y,z,r){
   const black=0x363c3a;
   const group=new T.Group();craft.add(group);group.position.set(x,y,z);
-  const count=id===4?6:(id===6||id===7)?5:id===3||id===0?3:4,hubMetal=0x899194;
+  // Bell 206 (id 0): real 2-blade teetering rotor. Chinook 3. Skycrane 6. H145-family 5.
+  const count=id===4?6:(id===6||id===7)?5:id===3?3:id===0?2:4,hubMetal=0x899194;
   mesh(new T.CylinderGeometry(.20,.28,.18,16),hubMetal,0,-.065,0,group);
   mesh(new T.CylinderGeometry(.12,.16,.13,12),0x4b5355,0,-.19,0,group);
-  const chord=id===3||id===4?.24:id===5||id===6||id===7?.20:.15;
+  const chord=id===3||id===4?.24:id===5||id===6||id===7?.20:id===0?.18:.15;
   for(let j=0;j<count;j++){
    const blade=new T.Group();blade.rotation.y=j*Math.PI*2/count;group.add(blade);
    const root=Math.min(.30,r*.13),tip=r,half=chord/2;
