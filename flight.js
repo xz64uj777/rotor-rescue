@@ -1,3 +1,4 @@
+import {rescueCheckpointValid} from './rescue-checkpoint.mjs';
 import * as crewOps from './wildfire-crew.mjs';
 import {hookCameraAvailable,cycleCameraView,restoreFlightView} from './hook-camera.mjs';
 import {buildMedevacHospital,buildMedevacClinic} from './medevac-sites.mjs';
@@ -515,14 +516,30 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  applyQuality();
  const hoistDuration=medevacMission?4.5:rescueMission?6:([3.5,4,4.5,4,6,1,6,7][id]||4), pickupRadius=(rescueMission?6:([7,7,6,5,4,11,5,6][id]||6))*rules.tolerance;
  const equipment=aircraftPerformance(s.aircraftUpgrades,s.craft),fuelCapacity=(thinAirMission?Math.max(1400,air[1]*3.5):medevacMission||recoveryMission||rescueMission||nightSearch||boatMission||fireMission||offshore||roofMission||whiteout||cableMission?air[1]*(cableMission?2.7:2.5):industrial?air[1]*3.5:air[1])+equipment.fuelLitres+hq.fuelLitres,fuelBurnScale=fireMission?.62:rescueMission?.8:timber?.55:id===0?.58:industrial?difficulty.burn:whiteout?.85:cableMission?.72:1;let forwardFuel=forwardReserve,forwardRefueling=false;let x=forwardStart?.x??0,z=forwardStart?.z??0,y=(forwardStart?forwardGround+.30:padTop)+1.36,vx=0,vz=0,vy=0,fuel=fuelCapacity,grounded=true,aboard=false,hoist=0,cableDeploy=0,cableDown=false,landing=false,paused=false,ended=false,clock=0,last=performance.now(),notice='',noticeUntil=0,raf;
+ const checkpointMission=roofMission||cableMission;
  const checkpointKey='rotor-rescue-flight-v1-'+id;let checkpointAt=-5,checkpointPhase='';
- function clearCheckpoint(){if(roofMission&&!practice)try{localStorage.removeItem(checkpointKey)}catch{}}
+ function clearCheckpoint(){if(checkpointMission&&!practice)try{localStorage.removeItem(checkpointKey)}catch{}}
  function saveCheckpoint(force=false){
+ if(cableMission&&!practice&&!ended){
+  if(!force&&clock-checkpointAt<5)return;
+  const row={v:1,id,index:carried,craft:s.craft,difficulty:s.difficulty,attempt:missionOptions.attempt,specialKey:missionOptions.specialKey,x,y,z,vx,vy,vz,grounded,fuel,forwardFuel,clock,airborneSeconds,activeFault,plannedFault,heading:craft.rotation.y,pitch:craft.rotation.x,roll:craft.rotation.z,precisionHover,hoist,cableDown,cableDeploy,pickupStart:pickupStart.toArray()};
+  try{localStorage.setItem(checkpointKey,JSON.stringify(row));checkpointAt=clock;checkpointPhase=String(carried);saveIndicator.textContent='FLIGHT SAVED'}catch{saveIndicator.textContent='SAVE UNAVAILABLE'}
+  return;
+ }
  if(practice||recoveringAircraft||!roofMission||ended||brokenDrop||(!force&&clock-checkpointAt<5)||clock<10&&roofState.index===0&&!aboard)return;
  try{localStorage.setItem(checkpointKey,JSON.stringify({v:1,id,craft:s.craft,difficulty:s.difficulty,index:roofState.index,carrying:roofState.carrying,errors:roofErrors.slice(),x,y,z,vx,vy,vz,grounded,fuel,clock,airborneSeconds,activeFault,plannedFault,heading:craft.rotation.y,pitch:craft.rotation.x,roll:craft.rotation.z,precisionHover,slingLength,slingX,slingZ,swingVx,swingVz,slingLifted,emptyLength,emptySwing,payload:[payload.position.x,payload.position.y,payload.position.z],overloadSeconds}));checkpointAt=clock;checkpointPhase=roofState.index+':'+roofState.phase;saveIndicator.textContent='FLIGHT SAVED'}catch{saveIndicator.textContent='SAVE UNAVAILABLE'}
  }
  function restoreCheckpoint(){
- if(!roofMission)return false;let q;try{q=JSON.parse(localStorage.getItem(checkpointKey)||'null')}catch{return false}
+ if(!checkpointMission)return false;let q;try{q=JSON.parse(localStorage.getItem(checkpointKey)||'null')}catch{return false}
+ if(cableMission){
+  if(!rescueCheckpointValid(q,id,stops.length)||q.craft!==s.craft||q.difficulty!==s.difficulty||q.x<world.minX||q.x>world.maxX||q.z<world.minZ||q.z>world.maxZ||q.y<height(q.x,q.z)||q.y>121)return false;
+  x=q.x;y=q.y;z=q.z;vx=q.vx;vy=q.vy;vz=q.vz;grounded=q.grounded;fuel=Math.min(fuelCapacity,q.fuel);forwardFuel=q.forwardFuel;clock=q.clock;airborneSeconds=q.airborneSeconds;
+  craft.position.set(x,y,z);craft.rotation.set(q.pitch,q.heading,q.roll,'YXZ');craft.updateMatrixWorld(true);
+  activeFault=q.activeFault;plannedFault=q.plannedFault;precisionHover=q.precisionHover;hoverButton.textContent='Hover assist: '+(precisionHover?'ON':'OFF');hoverButton.setAttribute('aria-pressed',String(precisionHover));
+  carried=q.index;aboard=carried===stops.length;stopIndex=Math.min(carried,stops.length-1);[target.x,target.z]=stops[stopIndex];gy=cableTargetHeight(stopIndex,height);payload.position.set(target.x,gy,target.z);payload.visible=!aboard;
+  if(aboard)beacon.position.set(0,baseY+.3,0);else beacon.position.copy(payload.position);
+  hoist=q.hoist;cableDeploy=q.cableDeploy;cableDown=q.cableDown;pickupStart.fromArray(q.pickupStart);rope.visible=winchHook.visible=Boolean(hoist||cableDeploy||cableDown);checkpointPhase=String(carried);checkpointAt=clock;return true;
+ }
  if(!q||q.v!==1||q.id!==id||q.craft!==s.craft||q.difficulty!==s.difficulty||!Number.isInteger(q.index)||q.index<0||q.index>rooftopJobs.length||typeof q.carrying!=='boolean'||q.carrying&&q.index===rooftopJobs.length||!Array.isArray(q.payload)||q.payload.length!==3||!Array.isArray(q.errors)||q.errors.length!==q.index||!q.errors.every(Number.isFinite)||![q.x,q.y,q.z,q.vx,q.vy,q.vz,q.fuel,q.clock,q.airborneSeconds,q.heading,q.pitch,q.roll,q.slingLength,q.slingX,q.slingZ,q.swingVx,q.swingVz,q.emptyLength,q.overloadSeconds,...q.payload].every(Number.isFinite)||q.fuel<=0||q.clock<0||q.y<height(q.x,q.z)||q.y>121||q.x<world.minX||q.x>world.maxX||q.z<world.minZ||q.z>world.maxZ||q.slingLength<0||q.slingLength>35||q.emptyLength<0||q.emptyLength>30)return false;
  roofState=rooftopState(q.index,q.carrying);roofErrors.push(...q.errors);scene.remove(payload);
  for(let j=0;j<q.index;j++){const job=rooftopJobs[j],installed=makeHVAC(job);installed.position.set(job.drop.x,job.drop.y,job.drop.z);if(j===q.index-1&&roofState.phase==='return')payload=installed;}
@@ -533,13 +550,14 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  checkpointAt=clock;checkpointPhase=roofState.index+':'+roofState.phase;saveIndicator.textContent='FLIGHT RESTORED';return true;
  }
  const pageHideCheckpoint=()=>saveCheckpoint(true);
+ const militaryHud=document.createElement('div');militaryHud.className='military-overlay';militaryHud.setAttribute('aria-hidden','true');field.append(militaryHud);
  const keys=new Set(),tip=field.querySelector('.flighttip'),winchStatus=field.querySelector('#winchStatus'),speedReadout=field.querySelector('#flightGroundSpeed'),altReadout=field.querySelector('#flightAltitude'),fuelReadout=field.querySelector('#flightFuel'),headingReadout=field.querySelector('#flightHeading'),windReadout=field.querySelector('#flightWind'),signalReadout=field.querySelector('#flightSignal');let signalReading={active:false,strength:'SILENT',heading:null};if(signalReadout)signalReadout.hidden=!nightSearch;const faultNotice=document.createElement('div');faultNotice.hidden=true;faultNotice.style.cssText='position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:6;background:#702d25ee;color:white;border-radius:6px;padding:6px 9px;max-width:70%;text-align:center;font:600 12px system-ui;pointer-events:none';field.append(faultNotice);const audio=createRotorAudio(s.craft),setWinchStatus=(state,html)=>{if(winchStatus.dataset.state!==state)winchStatus.dataset.state=state;if(winchStatus.innerHTML!==html)winchStatus.innerHTML=html};const radio=createDispatchRadio(()=>s.audio&&s.radioVoice!==false&&!paused&&!ended,globalThis,()=>s.dispatchVoice||'');
  const hud=field.querySelector('.hud');
  const hudObserver=new ResizeObserver(()=>{
   field.style.setProperty('--hud-bottom',(hud.offsetTop+hud.offsetHeight+4)+'px');
  });
  hudObserver.observe(hud);
- const saveIndicator=document.createElement('small');saveIndicator.style.cssText='display:block;font-size:10px;color:#b7f0c5';saveIndicator.textContent='AUTOSAVE READY';if(roofMission&&!practice)field.querySelector('.hud>div').append(saveIndicator);
+ const saveIndicator=document.createElement('small');saveIndicator.style.cssText='display:block;font-size:10px;color:#b7f0c5';saveIndicator.textContent='AUTOSAVE READY';if(checkpointMission&&!practice)field.querySelector('.hud>div').append(saveIndicator);
  const thinMSL=document.createElement('small');if(thinAirMission){thinMSL.style.cssText='display:block;font-size:11px;color:#e3f4ff';altReadout.after(thinMSL);}
  const towerReadout=document.createElement('div');if(roofMission){towerReadout.innerHTML='<span id="towerLabel">TARGET HEIGHT</span><strong id="towerHeight">— ft</strong><span id="towerRelative" style="display:block;font-size:10px">—</span>';field.querySelector('.flight-readouts').append(towerReadout);}
  const speaker=field.querySelector('#flightSoundToggle');
@@ -1239,6 +1257,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  sinkGauge.textContent=!grounded&&y-touchdownFloor<26&&sink>.05
   ? (sink>sinkLimit?'FAST ↓ ': '↓ ')+Math.round(sink*60/.3048)+' ft/min' : '';
  sinkGauge.style.color=sink>sinkLimit?'#ff968c':sink>sinkLimit*.75?'#ffd278':'inherit';
+ militaryHud.hidden=!s.militaryHud;if(s.militaryHud)militaryHud.textContent='HDG '+String(Math.round((craft.rotation.y*180/Math.PI+360)%360)).padStart(3,'0')+'°     '+groundSpeed+' MPH     '+Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048))+' FT AGL     '+(fuel/3.785411784).toFixed(1)+' GAL';
  if(thinAirMission)thinMSL.textContent=thinAirElevationFt(Math.max(0,y-padTop)).toLocaleString('en-US')+' ft MSL';speedReadout.textContent=groundSpeed+' mph';altReadout.textContent=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048))+' ft';fuelReadout.textContent=(Math.ceil(fuel/3.785411784*10)/10).toFixed(1)+' gal';headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';windReadout.textContent='WIND '+windFrom+' '+(Math.round(bearing)%360)+'° '+windArrow+' '+Math.round(gust*7/1.609344)+' mph';
  tip.textContent=noticeUntil>clock?notice:cableMission?(!aboard&&carried<stops.length?cableStops[stopIndex].name+' · '+dir+' '+Math.round(dist/.3048)+' ft · stay below the cable and winch from the side':aboard&&carried<stops.length?'Passenger '+carried+'/'+stops.length+' aboard · '+dir+' '+Math.round(dist/.3048)+' ft · next cabin':'All passengers aboard · '+dir+' '+Math.round(dist/.3048)+' ft · return to base'):whiteout&&missionStage===0?(Math.hypot(x-ridgePass.x,z-ridgePass.z)<36?'Clear '+routePlan.label+' above '+Math.round(routePlan.clearance/.3048)+' ft AGL':dir+' '+routePlan.label+' · '+Math.round(dist/.3048)+' ft'):whiteout&&missionStage===4?'Return to base · '+dir+' '+Math.round(dist/.3048)+' ft':whiteout&&missionStage===2?(dist<12?'Land at the mountain aid station to transfer the patient':dir+' Aid station · '+Math.round(dist/.3048)+' ft · land to transfer'):whiteout&&missionStage===3&&!aboard?(dist<14?'Optional rescue · hold a steady hover and winch, or return to base to stand down':dir+' Optional rescue · '+Math.round(dist/.3048)+' ft · or return to base'):nightSearch&&!located&&!aboard&&!grounded?'Search area '+(stopIndex+1)+'/'+stops.length+' · '+dir+' '+Math.round(dist/.3048)+' ft · sweep low with searchlight':cableDeploy?'Winch lowering · hold position':cableDown?'Winch down · '+Math.round(Math.hypot(x-(nightSearch?searchZone().x:target.x),z-(nightSearch?searchZone().z:target.z)))+' m · hold steady in pickup zone':hoist?'Hoisting '+Math.round(loadKg/.45359237)+' lb · maintain clearance':grounded?(s.thrust?'Slide thrust toward + or hold E to take off':'Hold Lift (+) or E to take off'):aboard?(dist<8?'Slow down and gently descend onto the helipad':dir+' Base helipad · '+Math.round(dist/.3048)+' ft'):fireMission?(waterLoaded?'Fire '+fireActive(fire).length+' active · '+drops+' drops'+' · '+dir+' '+Math.round(dist/.3048)+' ft · Drop water at 26–79 ft':'Lake · '+dir+' '+Math.round(dist/.3048)+' ft · Fill bucket at 10–52 ft'):dist<pickupRadius?(truckMission?'Align the hook with cargo':y-gy>16?'Descend below 52 ft above target':y-gy<3?'Climb above the target':(cargoMission?'Use Cargo (C)':'Use Winch (R)')+' · '+Math.round(loadKg/.45359237)+' lb'):dir+' '+(boatMission?'Moving rescue boat':roofMission?'Rooftop pickup':truckMission?'Utility vehicle':'Pickup beacon')+' · '+Math.round(dist/.3048)+' ft';
  if(fireMission&&noticeUntil<=clock){const score=fireScore(fire),p=objective();tip.textContent=fire.done?'All fires contained · Return to base · '+dir+' '+Math.round(dist/.3048)+' ft':fireActive(fire).length+' active fronts · '+score.forest+'% forest saved · '+score.assets+'/3 sites safe · '+(fireFill?'Filling '+fireFill.toFixed(1)+'s':waterLoaded?Math.round(fireProfile.kg/.45359237)+' lb · '+p.name:'Refill at '+p.name)+' · '+dir+' '+Math.round(dist/.3048)+' ft';}
@@ -1299,6 +1318,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  }else towerReadout.hidden=true;
  saveCheckpoint(checkpointPhase!==roofState.index+':'+roofState.phase);
  }
+ if(cableMission)saveCheckpoint(checkpointPhase!==String(carried));
  if(forwardBase&&grounded&&onForwardPad(forwardBase,x,z)&&!hoist){const remaining=(forwardFuel/3.785411784).toFixed(1),pct=Math.round(100*fuel/fuelCapacity);tip.textContent=forwardBase.name+' · '+(forwardRefueling?'REFUELING '+pct+'%':forwardFuel<=.001?'Reserve exhausted':fuel>=fuelCapacity-.01?'Tank full · ready to depart':'Ready to refuel · stow winch')+' · '+remaining+' gal reserve';}
  recorder.record(recorderSample());
  if(!mapBody.hidden)updateMap();audio.update({grounded,climb:vy,speed:Math.hypot(vx,vz),yaw:Math.max(-1,Math.min(1,(s.yaw?controls.yaw:0)-motion.turnRate/1.8)),loaded:aboard||hoist>0||carried>0,agl:Math.max(0,y-touchdownFloor-1.36)});try{renderer.render(scene,camera)}catch(error){if(engine.modern&&clock<2){stop();fly(id,level,air,s,events,true,missionOptions).catch(e=>events.finish(false,'Classic graphics could not start: '+e.message));}else{finish(false,'Graphics error. Select Classic WebGL in Settings and retry. '+(error?.message||''));}}}
@@ -1315,7 +1335,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
   anchor.copy(hoistMount);craft.localToWorld(anchor);
   payload.position.set(anchor.x,anchor.y-slingLength-harnessHeight,anchor.z);
  }
- const restored=!practice&&restoreCheckpoint();if(roofMission&&!practice)window.addEventListener('pagehide',pageHideCheckpoint);
+ const restored=!practice&&restoreCheckpoint();if(checkpointMission&&!practice)window.addEventListener('pagehide',pageHideCheckpoint);
  if(truckMission)syncAirliftHandoff();
  if(crewMission){syncCrewTarget();msg('Dispatch: Extract the ground crew before the fire reaches camp.');}
  else if(medevacMission){syncMedevacTarget();msg('Critical patient at Ridge LZ. Land near the patient or winch, then transfer at the field hospital.');}
