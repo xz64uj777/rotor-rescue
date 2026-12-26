@@ -20,8 +20,17 @@ jobs:
         run: node --test *.test.mjs
       - name: Install isolated browser test dependencies
         run: |
-          npm install --no-save --ignore-scripts playwright@1.51.1
+          npm install --no-save --ignore-scripts playwright@1.51.1 esbuild@0.25.2
           npx playwright install --with-deps chromium
+      - name: Package standalone Fold playtest
+        run: node tools/build-fold-download.mjs
+      - name: Verify the standalone download opens
+        run: node tools/test-fold-download.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rotor-rescue-fold-playable
+          path: fold-playable/
+          if-no-files-found: error
       - name: Compare before and after on Fold-sized viewports
         run: |
           git worktree add --detach "$RUNNER_TEMP/rotor-before" 5971b8230befd712a54d3a29b7a7f09e172f6178
