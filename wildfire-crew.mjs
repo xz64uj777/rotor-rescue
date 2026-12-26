@@ -2,7 +2,7 @@
 // Pull a ground crew off a threatened camp before the line overruns them.
 // Reuses fireZones / fireTick pressure; this is extraction, not water-drop attack.
 
-import { fireZones } from './wildfire.mjs';
+import { fireZones, fireState } from './wildfire.mjs';
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
@@ -43,6 +43,15 @@ export const crewPhases = Object.freeze([
   'optional',
   'return'
 ]);
+
+/** Initial fire state: line already working toward the camp. */
+export function crewFireStart() {
+  const fire = fireState();
+  // West line active; camp warming; ranger station still safe.
+  if (fire.zones[0]) fire.zones[0] = { ...fire.zones[0], heat: 0.55, burn: 0.05 };
+  if (fire.zones[3]) fire.zones[3] = { ...fire.zones[3], heat: 0.28, burn: 0.02, asset: 0.92 };
+  return fire;
+}
 
 /**
  * @param {{ capacity?: number }} profile — from floodProfile / seats; how many crew can board
@@ -176,8 +185,6 @@ export function crewPayout(state, { difficulty = 'Normal', baseReward = 1600 } =
   const mult = ({ Casual: 0.9, Normal: 1, Advanced: 1.15, Simulation: 1.3 })[difficulty] ?? 1;
   if (crewFailed(state)) return { credits: 0, detail: 'Camp overrun — no crew recovered.' };
   const perCrew = 280;
-  const delivered = state.crewDelivered + (state.phase === 'return' || state.optionalDone ? 0 : 0);
-  // Count delivered; onboard at end of successful return also counts if handoff skipped in error — prefer handoff.
   let credits = Math.round(baseReward * 0.35 * mult);
   credits += Math.round(state.crewDelivered * perCrew * mult);
   if (state.optionalDone) credits += Math.round(220 * mult);
