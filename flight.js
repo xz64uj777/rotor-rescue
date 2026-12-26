@@ -1,7 +1,8 @@
 import {hookCameraAvailable,cycleCameraView,restoreFlightView} from './hook-camera.mjs';
 import {buildMedevacHospital,buildMedevacClinic} from './medevac-sites.mjs';
 import {medevacPads,medevacHospital,medevacClinic,medevacState,medevacObjective,medevacCanPickup,medevacPickup,medevacSkipOptional,medevacCriticalTick,medevacLanding,medevacPayout,medevacGuidance} from './medevac-chain.mjs';
-import {medevacThreatState,medevacThreatStep,medevacDamagePerformance} from './medevac-threats.mjs?v=medevac-intel1';
+import {medevacThreatZones,medevacThreatState,medevacThreatStep,medevacDamagePerformance} from './medevac-threats.mjs?v=medevac-intel1';
+import {buildMedevacThreatPresence,createMedevacThreatFx} from './medevac-threat-fx.mjs?v=medevac-fx1';
 import {fleetAirframe,fleetRotor} from './fleet-models.mjs?v=medevac-polish2';
 import {buildKestrel} from './kestrel-airframe.mjs?v=rotor70';
 import {fireZones,fireLakes,fireAircraft,fireState,fireActive,fireTick,fireDrop,fireScore} from './wildfire.mjs?v=rotor67';
@@ -83,7 +84,7 @@ function rigRating(mass,capacity){return Math.max(1,capacity*.30,mass*1.4);}
 function loadReaction(q,l,mass,capacity,hover=false){const gain=Math.min(.65,Math.max(0,mass/Math.max(1,capacity))*.8)*(hover?.45:1);const force=Math.min(3,loadTension(q,l))*9.81*gain/Math.max(.8,l);return {x:Math.max(-3,Math.min(3,q.x*force)),z:Math.max(-3,Math.min(3,q.z*force))};}
 export async function fly(id,level,air,s,events,forceClassic=false,missionOptions={}){
  const practice=events.practice===true,recoveryMission=id===15&&!!missionOptions.recoveryJob,recoveryPoint=recoveryMission?recoverySite(missionOptions.recoveryJob,level[3]):null;
- const medevacMission=id===16;
+ const medevacMission=id===16;let medevacThreatFx=null;
  let medevac=medevacMission?medevacState(floodProfile(s.craft,air[2])):null,threat=medevacThreatState(),threatZone=null,medevacWheelsUp=false;
  const medevacSites=medevacMission?[...medevacPads,medevacHospital,medevacClinic]:[];
  const nearMedevacPad=(x,z,r=32)=>medevacSites.some(p=>Math.hypot(x-p.x,z-p.z)<r);
@@ -362,6 +363,8 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
   const siteHelpers={scene,box,tube,height};
   buildMedevacHospital(T,siteHelpers,medevacHospital);
   buildMedevacClinic(T,siteHelpers,medevacClinic);
+  buildMedevacThreatPresence(T,siteHelpers,medevacThreatZones);
+  medevacThreatFx=createMedevacThreatFx(T,{scene});
  }
  if(rescueMission||nightSearch){
  const h=nightSearch?midnightHospital:rescueHospital,g=height(h.x,h.z);
@@ -720,6 +723,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  function careerReport(outcome,emergency=null){return {mission:id,seconds:Math.max(0,airborneSeconds-careerStart),landingSpeed,sinkRate,outcome,emergency,...(medevacMission?{threatDamage:threat.damage}:{})};}
  function finish(ok,reason,bonus=0,emergency=null){
   if(ended)return;
+  if(medevacThreatFx){try{medevacThreatFx.dispose();}catch(_){}medevacThreatFx=null;}
   let report=ok&&!industrial?flightReport(clock,fuel/fuelCapacity,landingSpeed,sinkRate):null;
   if(ok&&medevacMission){const payout=medevacPayout(medevac,{baseContract:level[5],difficultyReward:difficulty.reward});report={...report,medevacPayout:payout,threatDamage:threat.damage,payout:{base:payout.base,optional:payout.optional,skill:payout.medical+payout.criticalBonus,difficulty:payout.difficulty,total:payout.total},bonus:0};bonus=0;}
   if(ok&&roofMission){const r=rooftopSettlement(roofState,{landedAtBase:true,errors:roofErrors});report={...report,payout:{base:r.base,optional:0,skill:r.skill,difficulty:0,total:r.total},bonus:0};bonus=0;}
@@ -1040,8 +1044,10 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  if(moving&&blocks.some(b=>Math.abs(x-b.x)<4.1&&Math.abs(z-b.z)<3.7&&y<b.h+1)){finish(false,'Building impact. Climb above the rooftops before crossing the city.');return}
  if(forwardBase){const service=forwardFuelStep({fuel,capacity:fuelCapacity,reserve:forwardFuel,dt,grounded,onPad:onForwardPad(forwardBase,x,z),winchBusy:Boolean(hoist||cableDeploy||cableDown)});fuel=service.fuel;forwardFuel=service.reserve;forwardRefueling=service.added>0;}
  if(medevacMission){
+  const priorDamage=threat.damage;
   const effect=medevacThreatStep(threat,{phase:medevac.phase,x,z,aboveGround:y-padSurface(x,z)-1.36,dt,difficulty:s.difficulty});threat=effect.state;fuel-=effect.fuelLoss;
   if(effect.zone!==threatZone){threatZone=effect.zone;if(threatZone)msg('Dispatch: '+(threatZone.radio||('Hostile fire near '+threatZone.name+'.')));}
+  if(medevacThreatFx)medevacThreatFx.update({zone:effect.zone,intensity:effect.intensity,aircraft:{x,y,z},dt,damageDelta:threat.damage-priorDamage,audioEnabled:s.audio!==false});
   if(effect.disabled){finish(false,'Airframe disabled by hostile-fire damage.');return;}
   if(!fuelWarning&&fuel<fuelCapacity*.25){fuelWarning=true;msg('Dispatch: Low fuel. Skip the optional patient if necessary.');}
  }
