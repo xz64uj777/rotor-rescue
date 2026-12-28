@@ -786,16 +786,18 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  mapButton.onclick=()=>{mapBody.hidden=!mapBody.hidden;mapButton.setAttribute('aria-expanded',String(!mapBody.hidden));mapButton.textContent=mapBody.hidden?'Map ▾':'Map ▴';if(!mapBody.hidden)updateMap()};
  if(fireMission)beacon.position.set(waterSource.x,0,waterSource.z);if(nightSearch||rescueMission&&rescue.phase==='search')beacon.visible=false;
  updateMap();
- const views=[['Chase',0,5.5,15.5],['Side',17,6,2],['Overhead',0,24,1],['Cockpit',0,0,1],['Wide chase',0,10,28]];if(industrial)views.push(['Cargo',0,2,22]);if(thinAirMission)views.push(['Mountain overview',0,0,1]);views.push(['Hook',4,2,5]);let previousView=0;
+ const views=[['Chase',0,5.5,15.5],['Overhead',0,24,1],['Cockpit',0,0,1]];if(thinAirMission)views.push(['Mountain overview',0,0,1]);views.push(['Hook',4,2,5]);let previousView=0;
  const cockpit=document.createElement('div');cockpit.style.cssText='display:none;position:absolute;inset:0;pointer-events:none;z-index:1';
- cockpit.innerHTML='<svg viewBox="0 0 1000 600" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 0H1000V48L835 35 800 385 1000 465V600H0V465L200 385 165 35 0 48Z" fill="#1e292e" fill-opacity=".91"/><path d="M200 385Q500 460 800 385L1000 465V600H0V465Z" fill="#273238"/><path d="M165 35L200 385M835 35L800 385M500 0V64" stroke="#48565c" stroke-width="9"/><path d="M447 293H479L500 306 521 293H553M500 278V290" fill="none" stroke="#a3e8d5" stroke-width="2" opacity=".85"/><g fill="#142228" stroke="#64767a" stroke-width="2"><rect x="285" y="445" width="205" height="85" rx="7"/><rect x="510" y="445" width="205" height="85" rx="7"/></g><g fill="#afe7cf" font-family="monospace" font-size="20" text-anchor="middle"><text x="388" y="470" id="cockpitSpeed">GS 0 mph</text><text x="388" y="498" id="cockpitAlt">ALT 0</text><text x="612" y="470" id="cockpitHeading">HDG 000</text><text x="612" y="498" id="cockpitFuel">FUEL 0</text></g></svg>';field.append(cockpit);
+ cockpit.innerHTML='<svg viewBox="0 0 1000 600" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 0H1000V18L900 20 920 440 1000 490V600H0V490L80 440 100 20 0 18Z" fill="#1e292e" fill-opacity=".91"/><path d="M80 440Q500 510 920 440L1000 490V600H0V490Z" fill="#273238"/><path d="M100 20L80 440M900 20L920 440" stroke="#48565c" stroke-width="9"/><path d="M447 293H479L500 306 521 293H553M500 278V290" fill="none" stroke="#a3e8d5" stroke-width="2" opacity=".85"/><g fill="#142228" stroke="#64767a" stroke-width="2"><rect x="285" y="445" width="205" height="85" rx="7"/><rect x="510" y="445" width="205" height="85" rx="7"/></g><g fill="#afe7cf" font-family="monospace" font-size="20" text-anchor="middle"><text x="388" y="470" id="cockpitSpeed">GS 0 mph</text><text x="388" y="498" id="cockpitAlt">ALT 0</text><text x="612" y="470" id="cockpitHeading">HDG 000</text><text x="612" y="498" id="cockpitFuel">FUEL 0</text></g></svg>';field.append(cockpit);
  const pilotEye=new T.Vector3(),pilotAim=new T.Vector3(),lightWorld=new T.Vector3(),lightAim=new T.Vector3(),survivorRay=new T.Vector3();let cameraFresh=true;
  let viewIndex=0,zoom=1,orbitYaw=0,orbitPitch=0,lastTap=null;
  function resetView(){zoom=1;orbitYaw=orbitPitch=0;lastTap=null;cameraFresh=true;cockpit.style.display=views[viewIndex][0]==='Cockpit'?'block':'none'}
  const hookIndex=views.length-1;
  function canUseHookCamera(){return hookCameraAvailable({personWinch,timber,truckMission,cableDeploy,cableDown,hoist,aboard,emptyLength,emptyGoal,grounded,recoveringAircraft,brokenDrop});}
+ const dropView=document.createElement('button');dropView.type='button';dropView.textContent='Drop view';dropView.setAttribute('aria-pressed','false');if(avalancheMission)winchStack.prepend(dropView);let previousDropView=0;
+ dropView.onclick=()=>{if(paused||ended)return;if(viewIndex===1)viewIndex=previousDropView;else{previousDropView=viewIndex;viewIndex=1}resetView()};
  hookShortcut.onclick=()=>{if(paused||ended||!canUseHookCamera())return;if(viewIndex===hookIndex)viewIndex=previousView;else{previousView=viewIndex;viewIndex=hookIndex}resetView()};
- cameraButton.onclick=()=>{if(paused||ended)return;const next=cycleCameraView(viewIndex,previousView,hookIndex,canUseHookCamera());if(next===hookIndex)previousView=viewIndex;viewIndex=next;resetView();msg(views[viewIndex][0]+' view')};
+ cameraButton.onclick=()=>{if(paused||ended)return;const next=cycleCameraView(viewIndex,previousView,hookIndex,false);if(next===hookIndex)previousView=viewIndex;viewIndex=next;resetView();msg(views[viewIndex][0]+' view')};
  const canvas=renderer.domElement,points=new Map();
  canvas.style.touchAction='none';
  function spacing(){const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)}
@@ -1388,6 +1390,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  }rotors.forEach((r,j)=>r.rotation.y+=dt*23*(s.craft===3&&j===1?-1:1));if(ravenTailRotor)ravenTailRotor.rotation.y+=dt*95;beaconTop.rotation.y+=dt;beaconTop.position.y=5.5+Math.sin(clock*2)*.5;updateShadow(touchdownFloor);updateCargoShadow();
  const lineOut=rope.visible;
  if(truckMission&&!recoveringAircraft)updateCargoGuidance(lineOut);
+ if(avalancheMission){const active=viewIndex===1;dropView.textContent=active?'Back to flight':'Drop view';dropView.setAttribute('aria-pressed',String(active));}
  const hookAvailable=canUseHookCamera();hookShortcut.hidden=!hookAvailable;
  const restoredView=restoreFlightView(viewIndex,previousView,hookIndex,hookAvailable);if(restoredView!==viewIndex){viewIndex=restoredView;resetView()}
  const hookSelected=viewIndex===hookIndex;
