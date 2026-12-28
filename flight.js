@@ -1112,7 +1112,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  sockPivot.rotation.z=-.65/(1+gust)+.06*Math.sin(clock*5);
  const edgeTime=Math.min(vx>0?(world.maxX-x)/vx:vx<0?(world.minX-x)/vx:Infinity,vz>0?(world.maxZ-z)/vz:vz<0?(world.minZ-z)/vz:Infinity);
  boundaryCue.textContent=moving&&edgeTime<6?'Map boundary ahead · Turn back':'';
- if(moving&&!suspendedCargo){vx+=Math.cos(windAngle)*gust*dt*3*assist.wind;vz+=Math.sin(windAngle)*gust*dt*3*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
+ if(moving&&!suspendedCargo){const windAcceleration=avalancheMission?.4:3;vx+=Math.cos(windAngle)*gust*dt*windAcceleration*assist.wind;vz+=Math.sin(windAngle)*gust*dt*windAcceleration*assist.wind;vy+=wind*.22*Math.sin(clock*1.8)*dt*assist.wind;}
  if(suspendedCargo){
   const drift=Math.min(4,gust)*motion.brakingBlend*assist.wind;
   vx+=Math.cos(windAngle)*drift;
