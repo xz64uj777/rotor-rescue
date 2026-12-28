@@ -1,0 +1,54 @@
+name: Publish job missions tmp
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch payload
+        run: |
+          set -euo pipefail
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
+          PAGE="https://tmpfiles.org/w5AG8PcHlBHV/jobs.tgz"
+          LINK=$(curl -fsSL -A "$UA" "$PAGE" | grep -o 'https://tmpfiles.org/dl/[^"]*' | head -n 1)
+          test -n "$LINK"
+          curl -fsSL -A "$UA" -o /tmp/jobs.tgz "$LINK"
+          echo "efafdffa68230bc31fa7ada57ae69871f2fd4e20d9a9c89f91b6bdca1032a6ee  /tmp/jobs.tgz" | sha256sum -c -
+          mkdir -p /tmp/jobs-staging
+          tar -xzf /tmp/jobs.tgz -C /tmp/jobs-staging
+          cp /tmp/jobs-staging/app.js /tmp/jobs-staging/flight.js /tmp/jobs-staging/flight-systems.mjs /tmp/jobs-staging/style.css /tmp/jobs-staging/index.html .
+          cp /tmp/jobs-staging/medevac-mission.mjs /tmp/jobs-staging/medevac-mission.test.mjs /tmp/jobs-staging/shoal-mission.mjs /tmp/jobs-staging/shoal-mission.test.mjs /tmp/jobs-staging/avalanche-mission.mjs /tmp/jobs-staging/avalanche-mission.test.mjs /tmp/jobs-staging/smoke-mission.mjs /tmp/jobs-staging/smoke-mission.test.mjs .
+      - name: Test
+        run: |
+          set -euo pipefail
+          node --check app.js
+          node --check flight.js
+          node --check flight-systems.mjs
+          for t in medevac-mission.test.mjs shoal-mission.test.mjs avalanche-mission.test.mjs smoke-mission.test.mjs; do node "$t"; done
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "xz64uj777"
+          git config user.email "xz64uj777@users.noreply.github.com"
+          git add app.js flight.js flight-systems.mjs style.css index.html medevac-mission.mjs medevac-mission.test.mjs shoal-mission.mjs shoal-mission.test.mjs avalanche-mission.mjs avalanche-mission.test.mjs smoke-mission.mjs smoke-mission.test.mjs
+          cat > /tmp/msg.txt <<'MSG'
+          Add four job missions: Golden Hour, Shoal Light, Rime Ridge, Smoke Line (OP. 19-22)
+
+          🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>
+          MSG
+          git commit -F /tmp/msg.txt
+          git push origin HEAD:main
