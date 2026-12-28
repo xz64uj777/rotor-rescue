@@ -234,3 +234,11 @@ button:disabled{opacity:.58;cursor:default}
 #flight .flighttip{top:max(var(--hud-row),var(--hud-bottom,0px))}
 @media(max-height:460px) and (min-width:561px){#flight .flighttip{top:max(108px,var(--hud-bottom,0px))}}
 @media(max-width:760px) and (max-height:460px) and (min-width:561px){#flight .flighttip{top:max(155px,var(--hud-bottom,0px))}}
+
+.flight-readouts .flight-run[hidden]{display:none}
+.flight-readouts .flight-run span{font-size:8px;letter-spacing:.3px}
+.flight-readouts .flight-run strong{font-size:13px;line-height:1.1}
+.flight-readouts .flight-run small{font-size:9px;color:#b9d6cd;white-space:nowrap}
+.flight-readouts .flight-run[data-state=ok] strong{color:#b7f0c5}
+.flight-readouts .flight-run[data-state=caution] strong{color:#ffdc83}
+.flight-readouts .flight-run[data-state=warn] strong{color:#ff8a85}
