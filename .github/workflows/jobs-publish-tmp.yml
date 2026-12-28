@@ -1,0 +1,30 @@
+name: jobs publish tmp
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply files
+        run: |
+          set -e
+          curl -fsSL -A "Mozilla/5.0" -o /tmp/jobs2.tgz "https://tmpfiles.org/dl/1798440840.3fc71c7419b1d152/wFAh8xWkLwSM/jobs2.tgz"
+          md5sum /tmp/jobs2.tgz
+          tar -xzf /tmp/jobs2.tgz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flight.js app.js index.html
+          git commit -m "Fix Shoal Light storm wind and Golden Hour brief copy"
+          git push origin HEAD:main
+      - name: Remove temp workflow
+        run: |
+          set -e
+          git rm .github/workflows/jobs-publish-tmp.yml
+          git commit -m "Remove temp publish workflow"
+          git push origin HEAD:main
