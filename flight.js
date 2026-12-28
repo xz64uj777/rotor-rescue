@@ -80,10 +80,10 @@ function coordinatedFlight(vx,vz,heading,roll,pitch,dx,dz,manualYaw,dt,speed,ble
  vz=nextVz+(worldZ-nextVz)*brakingBlend;
  return {vx,vz,heading,roll,pitch,brakingBlend,turnRate:dt>0?turn/dt:0,command:{x:lateral*ch-longitudinal*sh,z:-lateral*sh-longitudinal*ch,strength:Math.min(1,Math.hypot(lateral,longitudinal)),precision}};
 }
-import * as goldenContract from './medevac-mission.mjs?v=jobs1';
-import * as shoalContract from './shoal-mission.mjs?v=jobs1';
-import * as avalancheContract from './avalanche-mission.mjs?v=jobs1';
-import * as smokeContract from './smoke-mission.mjs?v=jobs1';
+import * as goldenContract from './medevac-mission.mjs?v=jobs2';
+import * as shoalContract from './shoal-mission.mjs?v=jobs2';
+import * as avalancheContract from './avalanche-mission.mjs?v=jobs2';
+import * as smokeContract from './smoke-mission.mjs?v=jobs2';
 export async function fly(id,level,air,s,events,forceClassic=false,missionOptions={}){
  const practice=events.practice===true,recoveryMission=id===15&&!!missionOptions.recoveryJob,recoveryPoint=recoveryMission?recoverySite(missionOptions.recoveryJob,level[3]):null;
  const crewMission=id===17;
@@ -1105,7 +1105,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
  }
  if(landing){x*=Math.exp(-dt*2);z*=Math.exp(-dt*2)}const windStrength=({'Clear skies':.12,Rain:.65,Fog:.32,Snow:.85,Storm:1.65,Wind:.55,Smoke:.38})[weather]??.12;
  const routeExposure=routePlan?.windExposure??1,missionWind=whiteout?Math.min(.95,Math.max(0,(clock-45)/170))*routeExposure:0;
- const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind)*(variation.windMultiplier??1)*routeExposure,windAngle=(id*.93+.7)+(cableMission?(x<0?-.17:.13):0)+(fireMission?Math.sin(clock*.018)*.85:0);
+ const wind=windStrength*forecastFactor(forecast,clock)*(gridMission?2:shoalMission?.8:id>=4?1.5:1)*(industrial?difficulty.wind:rules.wind)*(variation.windMultiplier??1)*routeExposure,windAngle=(id*.93+.7)+(cableMission?(x<0?-.17:.13):0)+(fireMission?Math.sin(clock*.018)*.85:0);
  if((crewMission||fireMission)&&!fire.done){fireStep+=dt;if(fireStep>=.5){const before=fireActive(fire).length;fire=fireTick(fire,fireStep,windAngle,Math.max(.3,wind),s.difficulty==='Casual'?.65:s.difficulty==='Simulation'?1.35:1);fireStep=0;if(fireMission&&fireActive(fire).length>before)msg('Dispatch: A new fire front has ignited. Check the map and prioritize threatened structures.');}}
  const ridgeGust=whiteout?Math.max(0,1-Math.hypot(x-ridgePass.x,z-ridgePass.z)/105)*.42*routeExposure:0;const terrainExposure=expanded?peripheralExposure(region,x,z,floor):1;const gust=(wind+missionWind+ridgeGust)*terrainExposure*(.8+.35*Math.sin(clock*.8+id)+.22*Math.sin(clock*2.1));
  sockPivot.rotation.order='YXZ';sockPivot.rotation.y=-windAngle;
