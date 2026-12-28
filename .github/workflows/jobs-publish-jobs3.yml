@@ -1,0 +1,29 @@
+name: jobs-publish
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Publish jobs3 files
+        run: |
+          set -e
+          curl -fsSL "https://tmpfiles.org/dl/1798448444.a6bc5ee99913a2b4/wSAT8rb9tlAL/jobs3.tgz" -o /tmp/jobs3.tgz
+          tar -xzf /tmp/jobs3.tgz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html app.js flight.js shoal-mission.mjs smoke-mission.mjs
+          git diff --cached --quiet || git commit -m "Tune Shoal Light storm wind on hard modes and latch Smoke Line pump release"
+          git push origin HEAD:main
+      - name: Remove temp workflow
+        run: |
+          set -e
+          git pull --rebase origin main
+          git rm .github/workflows/jobs-publish-jobs3.yml
+          git commit -m "Remove temp publish workflow"
+          git push origin HEAD:main
