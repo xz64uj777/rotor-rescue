@@ -8,16 +8,16 @@ import {dispatchUtterance} from './dispatch-radio.js?v=rotor51e';
 import {difficulties} from './contracts.js';
 import {contractSettlement,airliftDebrief} from './airlift-missions.mjs';
 import {showSpeaker} from './speaker.js?v=fold-polish2';
-import {fly} from './flight.js?v=jobs2';
+import {fly} from './flight.js?v=jobs3';
 import {fireAircraft} from './wildfire.mjs?v=rotor67';
-import {weatherPlan} from './flight-systems.mjs?v=jobs2';
+import {weatherPlan} from './flight-systems.mjs?v=jobs3';
 import {upgradeSpecs,migrateUpgrades,aircraftPerformance,buyUpgrade} from './aircraft-upgrades.mjs?v=me9-test1';
 import {missionVariation} from './mission-variations.mjs?v=rotor56';
 import {whiteoutRoute} from './whiteout-routes.mjs?v=rotor56';
-import {medevacBonusTiers,formatClock} from './medevac-mission.mjs?v=jobs2';
-import {crateKg as shoalCrateKg,keeperKg as shoalKeeperKg} from './shoal-mission.mjs?v=jobs2';
-import {avalanchePlan as rimePlan} from './avalanche-mission.mjs?v=jobs2';
-import {smokePlan} from './smoke-mission.mjs?v=jobs2';
+import {medevacBonusTiers,formatClock} from './medevac-mission.mjs?v=jobs3';
+import {crateKg as shoalCrateKg,keeperKg as shoalKeeperKg} from './shoal-mission.mjs?v=jobs3';
+import {avalanchePlan as rimePlan} from './avalanche-mission.mjs?v=jobs3';
+import {smokePlan} from './smoke-mission.mjs?v=jobs3';
 const paths={Operations:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',Missions:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',Hangar:'<path d="m2 9 10-6 10 6v11H2zM6 20v-9h12v9M6 14h12M6 17h12"/>',coin:'<path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m12 7 4 2v6l-4 2-4-2V9z"/>',settings:'<path d="m9 3 1-1h4l1 3 3 1 2-1 2 4-2 2v3l2 2-2 4-3-1-2 1-1 2h-4l-1-2-3-1-2 1-2-4 2-2v-3L2 9l2-4 3 1 2-1z"/><circle cx="12" cy="12" r="3"/>',arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',flag:'<path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/>',mount:'<path d="m2 20 8-15 5 9 2-4 5 10zM7 11l3 2 2-3"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',wind:'<path d="M2 8h12a3 3 0 1 0-3-3M2 12h16a3 3 0 1 1-3 3M3 17h5"/>',cross:'<path d="m6 6 12 12M18 6 6 18"/>',play:'<path d="m7 4 12 8-12 8z" fill="currentColor" stroke="none"/>',air:'<path d="M2 9h5l2 5h9a4 4 0 0 0-4-6h-4M13 8V5M6 4h14M8 17l1-3m7 3-1-3M6 18h13l2-2"/>',pin:'<path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 0 1 14 0z"/><circle cx="12" cy="9" r="2"/>'};const I=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[k]+'</svg>';
 const levels=[
 ['Ridgeline Rescue','Alpine Highlands','Mountain rescue','mountain','Clear skies',450,'Start in clear skies. Fly to the open clearing beside the red-roofed ranger station and land in a clear area nearby or winch the first hiker aboard. Return home with the first hiker, or collect their partner upstream for 150 extra credits.'],

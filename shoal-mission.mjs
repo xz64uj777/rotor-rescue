@@ -37,3 +37,10 @@ export function keeperPickupReady({x,z,y,groundY,vx=0,vz=0,vy=0,range=6}={}){
  if(![x,z,y,groundY,vx,vz,vy].every(Number.isFinite))return false;
  return Math.hypot(x-keeper.x,z-keeper.z)<=range&&y-groundY>=3&&y-groundY<=16&&Math.hypot(vx,vz)<=2.5&&Math.abs(vy)<=2;
 }
+
+// Storm wind multiplier for the wind line. Normal keeps the tuned 0.8 scale. Harder settings add less wind than other missions, because the storm already runs near the helicopter control limit.
+export function windScale(difficultyWind=1){
+ const w=Number.isFinite(difficultyWind)&&difficultyWind>0?difficultyWind:1;
+ const extra=w<=1?w:1+(w-1)*.25;
+ return .8*extra/w;
+}
