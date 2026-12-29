@@ -19,7 +19,6 @@ jobs:
 
           imp = "import {isS92,mountS92Avionics,tickS92Avionics,unmountS92Avionics} from './s92-avionics.mjs?v=s92-avionics1';\n"
           if 's92-avionics' not in t:
-              # insert after first import line
               lines = t.splitlines(True)
               for i, line in enumerate(lines):
                   if line.startswith('import '):
@@ -28,7 +27,6 @@ jobs:
                       changed = True
                       break
 
-          # Mount after readout query bindings
           anchor = "signalReadout=field.querySelector('#flightSignal');"
           mount_code = (
               "signalReadout=field.querySelector('#flightSignal');"
@@ -41,24 +39,7 @@ jobs:
               t = t.replace(anchor, mount_code, 1)
               changed = True
 
-          # Tick after primary instrument textContent updates
           tick_anchor = "headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';"
-          tick_code = (
-              tick_anchor
-              + "if(s92Panel){"
-              + "const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
-              + "const _fuelGal=Math.ceil(fuel/3.785411784*10)/10;"
-              + "const _fuelCap=Math.max(fuel,_fuelGal,1);"
-              + "tickS92Avionics(s92Panel({"  # BUG - fix
-          )
-          # Fix properly below
-          tick_insert = tick_anchor + (
-              "if(s92Panel){"
-              "const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
-              "const _fuelGal=Math.ceil(fuel/3.785411784*10)/10;"
-              "tickS92Avionics(s92Panel({"
-          )
-          # rewrite without error
           tick_block = (
               "headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';"
               "if(s92Panel){const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
@@ -74,15 +55,12 @@ jobs:
 
           if changed:
               flight.write_text(t)
-              print('flight.js patched', 's92Panel' in t, 'tickS92' in t)
+              print('flight.js patched', 's92Panel' in t, 'tickS92Avionics' in t)
           else:
               print('flight.js already patched or anchors missing')
-              if 'signalReadout=field.querySelector' not in t:
-                  print('MISSING mount anchor')
-              if tick_anchor not in t:
-                  print('MISSING tick anchor')
+              print('has mount anchor', anchor in t)
+              print('has tick anchor', tick_anchor in t)
 
-          # index.html CSS link
           idx = Path('index.html')
           html = idx.read_text()
           if 's92-avionics.css' not in html:
