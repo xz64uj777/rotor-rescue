@@ -1,5 +1,5 @@
 // Visual-only heavy-lift aircraft. Original rotor and ground-contact coordinates retained.
-import {falconSurface,falconPoint} from './falcon-airframe.mjs?v=rotor83';
+import {falconSurface,falconPoint} from './falcon-airframe.mjs?v=rescue-livery1';
 function kit(T,craft,details,h){
  const {mesh,box,ell,tube,rotor}=h,metal=0x899397,dark=0x293236;
  const mat=(color,roughness=.48,metalness=.12)=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});

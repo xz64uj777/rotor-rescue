@@ -1,4 +1,4 @@
-import {fleetRoleChip} from './mission-polish.mjs?v=polish1';
+import {fleetRoleChip} from './mission-polish.mjs?v=polish2';
 import {refreshFleetPreviews} from './fleet-previews.mjs?v=rescue-livery1';
 import {floodCapacity,floodTotal,floodProfile} from './middle-rescues.mjs?v=me9-test1';
 import {migrateFleetCare,conditionStatus,serviceQuote,serviceAircraft,applyFlightWear,completeCrewRecovery,recoveryAircraft} from './fleet-care.mjs?v=medevac-intel1';
@@ -9,7 +9,7 @@ import {dispatchUtterance} from './dispatch-radio.js?v=rotor51e';
 import {difficulties} from './contracts.js';
 import {contractSettlement,airliftDebrief} from './airlift-missions.mjs';
 import {showSpeaker} from './speaker.js?v=fold-polish2';
-import {fly} from './flight.js?v=calibration1';
+import {fly} from './flight.js?v=calibration2';
 import {fireAircraft} from './wildfire.mjs?v=rotor67';
 import {weatherPlan} from './flight-systems.mjs?v=jobs3';
 import {upgradeSpecs,migrateUpgrades,aircraftPerformance,buyUpgrade} from './aircraft-upgrades.mjs?v=me9-test1';
