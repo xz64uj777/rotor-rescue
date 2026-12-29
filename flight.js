@@ -38,7 +38,7 @@ import {adjustCable} from './sling-cable.js?v=rotor50';
 import {createDispatchRadio} from './dispatch-radio.js?v=rotor51e';
 import { createRotorAudio } from './rotor-audio.js?v=rotor28';
 import {showSpeaker} from './speaker.js?v=fold-polish2';
-import {flightControls} from './controls.js?v=flight-refinement1';
+import {flightControls} from './controls.js?v=calibration1';
 import {selectEngine} from './engine.js?v=rotor19';
 import {thinAirFlight,thinAirRoute,thinAirElevationFt} from './thin-air-physics.mjs?v=20k4';
 import {thinAirSites,thinAirPeak,thinAirTerrain,thinAirState,thinAirAdvance,thinAirPickup,thinAirObjective,thinAirGuide,thinAirGuideReveal,thinAirGuideStep} from './thin-air-mission.mjs?v=20k4';
@@ -846,7 +846,7 @@ if(groupRescue||nightSearch)winchStack.append(floodDepartButton);field.append(wi
   report={...report,career:careerReport(emergency?'emergency':ok?'success':/impact|strike|collision|struck|snapped|hard landing|touchdown too fast/i.test(reason)?'impact':'standDown',emergency)};
   clearCheckpoint();stop();events.finish(ok,reason,bonus,report)
  }
- function pause(options=false){if(paused||ended)return;saveCheckpoint(true);paused=true;keys.clear();stopCable();yawFiltered=0;radio.suspend();controls.reset();audio.pause();(options===true?events.options:events.pause)(()=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(s.tiltCalibrationRequested){delete s.tiltCalibrationRequested;controls.calibrate()}const nextWeather=(missionOptions.contractWeather||(s.weather==='Regional'?level[4]:s.weather));if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},()=>{if(!roofMission&&!practice)events.standDown?.(careerReport('standDown'));stop()},()=>{clearCheckpoint();stop()})}
+ function pause(options=false){if(paused||ended)return;saveCheckpoint(true);paused=true;keys.clear();stopCable();yawFiltered=0;radio.suspend();controls.reset();audio.pause();(options===true?events.options:events.pause)((resumeOptions)=>{const next=[s.tilt,s.thrust,s.yaw,s.swapped].join(',');if(next!==controlConfig){controls.stop();field.classList.toggle('swapped',s.swapped);controls=flightControls(field,s,msg,calibration);controlConfig=next}else controls.reset();if(resumeOptions?.calibrateTilt)controls.calibrate();const nextWeather=(missionOptions.contractWeather||(s.weather==='Regional'?level[4]:s.weather));if(nextWeather!==weather||quality!==(qualityLevels[s.graphics]||qualityLevels.High))applyQuality();else applyLighting();paused=false;last=performance.now();syncAudio()},()=>{if(!roofMission&&!practice)events.standDown?.(careerReport('standDown'));stop()},()=>{clearCheckpoint();stop()})}
  function blur(){keys.clear();pause()}function visibility(){if(document.hidden){saveCheckpoint(true);blur()}}
  let crateLine=3,loweringCrate=false;
  function unloadTimber(){

@@ -55,11 +55,23 @@ export function flightControls(field, settings, message, calibration = {}) {
     for (const key of ['e','q']) actions.querySelector('[data-key='+key+']').hidden = true;
   }
   if (settings.yaw) axis('Yaw ← / →','yaw');
-  let active=true, sensorTimer, samples=[], sampleAngle, lastSample=0, filtered=false;
+  let active=true, sensorTimer, samples=[], sampleAngle, lastSample=0, filtered=false, manualCalibration=false;
   const pad = field.querySelector('.pad');
+  const screenAngle=()=> (screen.orientation?.angle ?? window.orientation ?? 0)*Math.PI/180;
+  function setNeutral(v){
+    const len=Math.hypot(...v)||1;
+    calibration.neutral=v.map(n=>n/len);
+    manualCalibration=false;samples=[];clearTimeout(sensorTimer);input.x=input.z=0;filtered=false;
+    pad.style.display='none';message('Tilt calibrated');
+  }
+  function waitForMotion(){
+    clearTimeout(sensorTimer);
+    pad.style.display='';
+    sensorTimer=setTimeout(()=>{if(active&&!calibration.neutral)message('No motion data yet. Move your device slightly; arrows remain available.');},1500);
+  }
   function orient(e) {
     if (!active || !settings.tilt || !Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
-    const angle = (screen.orientation?.angle ?? window.orientation ?? 0)*Math.PI/180;
+    const angle = screenAngle();
     pad.style.display='none'; clearTimeout(sensorTimer);
     const rad=Math.PI/180,b=e.beta*rad,g=e.gamma*rad;
     // Gravity vector in device coordinates; avoids Euler angle wrap and cross-axis drift.
@@ -67,6 +79,8 @@ export function flightControls(field, settings, message, calibration = {}) {
     // Express both the grip and live gravity in screen axes before comparing them.
     const v=[sideGravity*Math.cos(angle)+pitchGravity*Math.sin(angle),
       pitchGravity*Math.cos(angle)-sideGravity*Math.sin(angle),Math.cos(b)*Math.cos(g)];
+    calibration.latest={v,angle};
+    if(manualCalibration)setNeutral(v);
     if (!calibration.neutral) {
       if(sampleAngle!==angle){samples=[];sampleAngle=angle}
       // Take a neutral reading only from a steady grip, never from a moving average in flight.
@@ -74,9 +88,7 @@ export function flightControls(field, settings, message, calibration = {}) {
       samples.push(v);
       if(samples.length<8){input.x=input.z=0;return}
       const mean=[0,1,2].map(i=>samples.reduce((sum,p)=>sum+p[i],0)/samples.length);
-      const len=Math.hypot(...mean)||1;
-      calibration.neutral=mean.map(n=>n/len);
-      samples=[];filtered=false;message('Tilt calibrated');
+      setNeutral(mean);
     }
     const n=calibration.neutral;
     const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
@@ -105,12 +117,19 @@ export function flightControls(field, settings, message, calibration = {}) {
     } catch {if(active) message('Tilt unavailable. Choose Arrows in Flight Settings.')}
   }
   if (settings.tilt) {
-    pad.style.display = ''; // Keep arrows usable until a real sensor reading arrives.
-    sensorTimer=setTimeout(()=>{if(active&&!calibration.neutral)message('No motion data yet. Arrows remain available.');},1500);
+    waitForMotion(); // Keep arrows usable until a real sensor reading arrives.
     enable();
-  }
+  } else {delete calibration.latest;}
   input.reset = () => {input.x=input.z=0;filtered=false;resetters.forEach(reset=>reset())};
-  input.calibrate = () => {calibration.neutral=null;samples=[];input.reset()};
+  input.calibrate = () => {
+    if(!settings.tilt)return;
+    const latest=calibration.latest;
+    calibration.neutral=null;samples=[];input.reset();
+    // Android may not emit another orientation event while the user holds still.
+    // Use the last valid reading in the current screen orientation immediately.
+    if(latest&&latest.angle===screenAngle()){setNeutral(latest.v);return}
+    manualCalibration=true;waitForMotion();message('Hold your device steady to calibrate tilt.');
+  };
   input.stop = () => {active=false;clearTimeout(sensorTimer);input.reset();window.removeEventListener('deviceorientation',orient);wrappers.forEach(w=>w.remove());field.classList.remove('has-yaw','has-thrust');pad.style.display='';for(const key of ['e','q'])actions.querySelector('[data-key='+key+']').hidden=false};
   return input;
 }
