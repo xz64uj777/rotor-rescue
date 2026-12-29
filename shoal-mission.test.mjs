@@ -1,4 +1,4 @@
-import {harbor,islet,lighthouse,cottage,yard,keeper,crateKg,keeperKg,stages,insideIslet,isletSurface,insideYard,shoalLanding,keeperPickupReady} from './shoal-mission.mjs';
+import {harbor,islet,lighthouse,cottage,yard,keeper,crateKg,keeperKg,stages,insideIslet,isletSurface,insideYard,shoalLanding,keeperPickupReady,windScale} from './shoal-mission.mjs';
 const check=(ok,label)=>{if(!ok)throw Error(label);};
 check(harbor.x<0&&harbor.z<0&&!insideIslet(harbor.x,harbor.z),'harbor crate sits on the mainland, not on the rock');
 check(lighthouse.x!==islet.x&&Math.hypot(lighthouse.x-islet.x,lighthouse.z-islet.z)<islet.radius,'lighthouse tower stands on the islet');
@@ -29,4 +29,8 @@ check(!keeperPickupReady({...atKeeper,x:keeper.x+20}),'hover too far away is not
 check(!keeperPickupReady({...atKeeper,y:islet.y+1}),'hover too low is not ready');
 check(!keeperPickupReady({...atKeeper,y:islet.y+24}),'hover too high is not ready');
 check(!keeperPickupReady({...atKeeper,vx:5}),'fast sideways motion is not ready');
+check(Math.abs(windScale(1)-.8)<1e-9,'Normal keeps the tuned 0.8 storm scale');
+check(Math.abs(windScale(.55)*.55-.44)<1e-9,'Casual keeps its lower storm wind');
+check(Math.abs(windScale(1.3)*1.3-.86)<1e-9&&Math.abs(windScale(1.55)*1.55-.91)<1e-9,'harder settings raise the storm wind gently');
+check(windScale(1.55)*1.55<1&&windScale(1.3)*1.3>windScale(1)*1,'the storm wind stays below its Normal ceiling plus a small step');
 console.log('lighthouse relief checks passed');
