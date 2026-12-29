@@ -1,0 +1,105 @@
+name: Wire S-92 avionics
+on:
+  workflow_dispatch:
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch flight.js and index.html
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+
+          flight = Path('flight.js')
+          t = flight.read_text()
+          changed = False
+
+          imp = "import {isS92,mountS92Avionics,tickS92Avionics,unmountS92Avionics} from './s92-avionics.mjs?v=s92-avionics1';\n"
+          if 's92-avionics' not in t:
+              # insert after first import line
+              lines = t.splitlines(True)
+              for i, line in enumerate(lines):
+                  if line.startswith('import '):
+                      lines.insert(i, imp)
+                      t = ''.join(lines)
+                      changed = True
+                      break
+
+          # Mount after readout query bindings
+          anchor = "signalReadout=field.querySelector('#flightSignal');"
+          mount_code = (
+              "signalReadout=field.querySelector('#flightSignal');"
+              "let s92Panel=null;"
+              "if(isS92(s.craft)){"
+              "s92Panel=mountS92Avionics(field,{missionId:id,weather:level[4]||s.weather||''});"
+              "}"
+          )
+          if 's92Panel=mountS92Avionics' not in t and anchor in t:
+              t = t.replace(anchor, mount_code, 1)
+              changed = True
+
+          # Tick after primary instrument textContent updates
+          tick_anchor = "headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';"
+          tick_code = (
+              tick_anchor
+              + "if(s92Panel){"
+              + "const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
+              + "const _fuelGal=Math.ceil(fuel/3.785411784*10)/10;"
+              + "const _fuelCap=Math.max(fuel,_fuelGal,1);"
+              + "tickS92Avionics(s92Panel({"  # BUG - fix
+          )
+          # Fix properly below
+          tick_insert = tick_anchor + (
+              "if(s92Panel){"
+              "const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
+              "const _fuelGal=Math.ceil(fuel/3.785411784*10)/10;"
+              "tickS92Avionics(s92Panel({"
+          )
+          # rewrite without error
+          tick_block = (
+              "headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';"
+              "if(s92Panel){const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
+              "const _fuelGal=Math.ceil(fuel/3.785411784*10)/10;"
+              "tickS92Avionics(s92Panel,{iasMph:groundSpeed,altAglFt:_altAgl,hdgDeg:((-craft.rotation.y*180/Math.PI+360)%360+360)%360,"
+              "fuelFrac:Math.max(0,Math.min(1,fuel/(air[1]||fuel||1))),fuelGal:_fuelGal,y,"
+              "pitchRad:craft.rotation.x||0,bankRad:craft.rotation.z||0,"
+              "terrainClearFt:_altAgl,raining:/rain|storm/i.test(String(level[4]||s.weather||''))});}"
+          )
+          if 'tickS92Avionics' not in t and tick_anchor in t:
+              t = t.replace(tick_anchor, tick_block, 1)
+              changed = True
+
+          if changed:
+              flight.write_text(t)
+              print('flight.js patched', 's92Panel' in t, 'tickS92' in t)
+          else:
+              print('flight.js already patched or anchors missing')
+              if 'signalReadout=field.querySelector' not in t:
+                  print('MISSING mount anchor')
+              if tick_anchor not in t:
+                  print('MISSING tick anchor')
+
+          # index.html CSS link
+          idx = Path('index.html')
+          html = idx.read_text()
+          if 's92-avionics.css' not in html:
+              html = html.replace(
+                  '</head>',
+                  '<link rel="stylesheet" href="s92-avionics.css?v=s92-avionics1"></head>',
+                  1,
+              )
+              idx.write_text(html)
+              print('index linked css')
+          else:
+              print('index already has css')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add flight.js index.html
+          git commit -m "Wire S-92 glass cockpit into flight loop" || exit 0
+          git push
