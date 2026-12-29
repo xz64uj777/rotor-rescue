@@ -59,7 +59,7 @@ export function missionDispatchLine(missionId) {
 
 /** Patient-carrying missions share one clear aboard cue. */
 export function isPatientMission(missionId) {
-  return [0, 2, 4, 6, 7, 12, 13, 14, 15, 16, 17, 18, 19, 20].includes(missionId);
+  return [0, 2, 4, 6, 7, 12, 13, 14, 15, 16, 17, 18].includes(missionId);
 }
 
 export function patientAboardText({
