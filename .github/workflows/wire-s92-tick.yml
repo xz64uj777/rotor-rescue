@@ -1,0 +1,47 @@
+name: Wire S-92 avionics tick
+on:
+  workflow_dispatch:
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch tick into flight.js
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          flight = Path('flight.js')
+          t = flight.read_text()
+          if 'tickS92Avionics(s92Panel' in t:
+              print('already wired')
+              raise SystemExit(0)
+          anchor = "headingReadout.textContent='HDG '+String(Math.round((-craft.rotation.y*180/Math.PI+360)%360+360)%360).padStart(3,'0')+'°';"
+          if anchor not in t:
+              # try without special degree
+              for a in list(t):
+                  pass
+              i = t.find('headingReadout.textContent=')
+              print('anchor missing, nearby:', repr(t[i:i+160]) if i>=0 else 'none')
+              raise SystemExit(1)
+          block = (
+              anchor
+              + "if(s92Panel){const _altAgl=Math.max(0,Math.round((y-touchdownFloor-1.36)/.3048));"
+              + "const _fuelGal=Math.ceil(fuel/3.785411784*10)/10;"
+              + "tickS92Avionics(s92Panel,{iasMph:groundSpeed,altAglFt:_altAgl,hdgDeg:((-craft.rotation.y*180/Math.PI+360)%360+360)%360,"
+              + "fuelFrac:Math.max(0,Math.min(1,fuel/(air[1]||fuel||1))),fuelGal:_fuelGal,y,"
+              + "pitchRad:craft.rotation.x||0,bankRad:craft.rotation.z||0,"
+              + "terrainClearFt:_altAgl,raining:/rain|storm/i.test(String(level[4]||s.weather||''))});}"
+          )
+          t = t.replace(anchor, block, 1)
+          flight.write_text(t)
+          print('tick wired', 'tickS92Avionics(s92Panel' in t)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add flight.js
+          git commit -m "S-92 avionics: tick MFDs each frame" || exit 0
+          git push
