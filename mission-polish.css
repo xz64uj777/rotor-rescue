@@ -1,0 +1,21 @@
+/* Hangar / ops role chips */
+.role-chip{margin-left:6px;vertical-align:middle}
+.role-ems{color:#8a3b12;background:#fde8d8}
+.role-sar{color:#1a4a6e;background:#d8eaf8}
+.role-heavy{color:#3d4520;background:#e8ecd8}
+.role-utility{color:#444;background:#ececec}
+.role-rescue{color:#47724d;background:#e9f1e6}
+
+/* Shared patient-aboard flight cue */
+.patient-aboard{
+  position:absolute;left:50%;top:max(72px,env(safe-area-inset-top));
+  transform:translateX(-50%);z-index:6;
+  background:#1a2a28f0;color:#e8fff4;border:1px solid #7dffb088;
+  border-radius:8px;padding:8px 12px;font:700 12px system-ui,sans-serif;
+  letter-spacing:.02em;text-align:center;pointer-events:none;
+  box-shadow:0 6px 20px #0006;max-width:min(420px,92vw)
+}
+.patient-aboard[data-critical=true]{
+  background:#5a1e18f2;border-color:#ff9690;color:#fff2e8
+}
+.patient-aboard[hidden]{display:none!important}
