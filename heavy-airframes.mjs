@@ -22,7 +22,7 @@ export function buildChinook(T,craft,details,h){
  const {mesh,box,ell,tube,rotor,metal,dark,mat,surface,body,wheel,nav}=kit(T,craft,details,h);
  const olive=0x747864,base=mat(olive,.69),lower=mat(0x555a49,.72),rubber=mat(0x252d2d,.75),glass=mat(0x334d57,.24,.32),tau=Math.PI*2;
  // CH-47-inspired skin: flat-sided cargo cabin, low blunt nose, and upswept aft ramp.
- const S=Object.assign([[-4.55,.10,.13,-.24],[-4.43,.53,.34,-.20],[-4.25,.90,.57,-.12],[-4.00,1.11,.77,-.04],[-3.70,1.22,.94,.01],[-3.35,1.29,1.00,.02],[-2.75,1.33,1.02,.02],[-1.75,1.33,1.02,.02],[-.3,1.33,1.02,.02],[1.2,1.33,1.02,.02],[2.35,1.31,1.00,.04],[2.95,1.26,.91,.10],[3.5,1.13,.76,.19],[4.05,.87,.55,.29],[4.36,.49,.31,.36],[4.47,.10,.10,.38]],{profile:.40,roofTaper:.035});
+ const S=Object.assign([[-4.55,.64,.38,-.34],[-4.43,.82,.43,-.26],[-4.25,1.00,.54,-.16],[-4.00,1.15,.70,-.06],[-3.70,1.24,.89,.01],[-3.35,1.29,1.00,.02],[-2.75,1.33,1.02,.02],[-1.75,1.33,1.02,.02],[-.3,1.33,1.02,.02],[1.2,1.33,1.02,.02],[2.35,1.31,1.00,.04],[2.95,1.26,.91,.10],[3.5,1.13,.76,.19],[4.05,.87,.55,.29],[4.36,.49,.31,.36],[4.47,.10,.10,.38]],{profile:.40,roofTaper:.035});
  body(S,base);surface(S,-4.25,4.05,Math.PI+.16,tau-.16,.014,lower);
  // Surface-conforming glazing. Longitudinal edges slope into the nose; no roof-wide bubble.
  function patch(z0,z1,a0,a1,offset,material,parent=craft,slant=0){
@@ -41,7 +41,7 @@ export function buildChinook(T,craft,details,h){
  for(const side of [-1,1]){
   const angle=(a,b)=>side>0?[a,b]:[Math.PI-b,Math.PI-a];
   const w=(z0,z1,a,b,s=0)=>pane(z0,z1,...angle(a,b),s*side);
-  w(-4.26,-3.60,.49,1.49,.18); // two sloping main windscreens
+  w(-4.30,-3.58,.45,1.48,.18); // two sloping main windscreens
   w(-3.92,-3.24,.10,.43,.13); // cockpit side window
   w(-4.22,-3.66,-.56,-.13,-.10); // lower observation glazing
   w(-3.61,-3.08,-.08,.09);
@@ -116,9 +116,17 @@ export function buildChinook(T,craft,details,h){
  const rivetTransform=new T.Object3D();
  rivetPositions.forEach((p,i)=>{rivetTransform.position.set(...p);rivetTransform.scale.set(.024,.022,.025);rivetTransform.updateMatrix();rivets.setMatrixAt(i,rivetTransform.matrix);});
  rivets.instanceMatrix.needsUpdate=true;rivets.frustumCulled=false;details.add(rivets);
+ // Angular nose glazing and reinforced lower front panel.
+ patch(-4.53,-4.27,Math.PI+.30,tau-.30,.020,lower,details);
+ tube(details,[-.62,-.22,-4.57],[.62,-.22,-4.57],.035,0x414b40);
+ for(const side of [-1,1]){
+  const theta=side>0?.34:Math.PI-.34;
+  const a=falconPoint(S,-4.49,theta,.045),b=falconPoint(S,-4.18,theta,.045);
+  tube(details,a,b,.028,0x475247);
+ }
  // Nose sensor and protective fittings.
- ell(0x303a35,0,-.38,-4.46,.28,.17,.10,craft);
- ell(0xa1c3c7,0,-.38,-4.55,.12,.08,.025,details);
+ ell(0x303a35,0,-.48,-4.56,.22,.12,.08,craft);
+ ell(0xa1c3c7,0,-.48,-4.64,.10,.06,.02,details);
  tube(details,[-.72,-.60,-4.03],[-.98,-1.01,-4.25],.038,metal);
  tube(details,[.72,-.60,-4.03],[.98,-1.01,-4.25],.038,metal);
  // Front and aft gearbox pylons have flat upper decks and sloped leading edges.
