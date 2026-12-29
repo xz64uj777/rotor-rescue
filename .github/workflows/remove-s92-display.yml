@@ -1,0 +1,93 @@
+name: Remove S-92 display
+on:
+  workflow_dispatch:
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strip avionics from flight.js and index.html
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          import re
+
+          flight = Path('flight.js')
+          t = flight.read_text()
+
+          # Drop import line
+          t = re.sub(
+              r"import \{isS92,mountS92Avionics,tickS92Avionics,unmountS92Avionics\} from '\./s92-avionics\.mjs\?v=[^']+';\n",
+              '',
+              t,
+              count=1,
+          )
+
+          # Drop mount block
+          t = t.replace(
+              "let s92Panel=null;if(isS92(s.craft)){s92Panel=mountS92Avionics(field,{missionId:id,weather:level[4]||s.weather||''});}",
+              '',
+              1,
+          )
+
+          # Drop tick block (from if(s92Panel) through closing });}
+          tick_re = re.compile(
+              r"if\(s92Panel\)\{const _altAgl=Math\.max\(0,Math\.round\(\(y-touchdownFloor-1\.36\)/\.3048\)\);"
+              r"const _fuelGal=Math\.ceil\(fuel/3\.785411784\*10\)/10;"
+              r"tickS92Avionics\(s92Panel,\{[^}]+\}\);\}"
+          )
+          t2, n = tick_re.subn('', t, count=1)
+          if n:
+              t = t2
+          else:
+              # fallback: from if(s92Panel) to next heading/if
+              i = t.find('if(s92Panel){')
+              if i >= 0:
+                  j = t.find('});}', i)
+                  if j >= 0:
+                      t = t[:i] + t[j+4:]
+                      print('tick removed via fallback')
+                  else:
+                      print('tick end not found')
+              else:
+                  print('no tick found')
+
+          assert 's92Panel' not in t, 's92Panel still present'
+          assert 's92-avionics' not in t, 'import still present'
+          flight.write_text(t)
+          print('flight.js cleaned', len(t))
+
+          idx = Path('index.html')
+          html = idx.read_text()
+          html2 = re.sub(
+              r'<link rel="stylesheet" href="s92-avionics\.css\?v=[^"]+">',
+              '',
+              html,
+              count=1,
+          )
+          # bump app cache so clients reload flight
+          html2 = html2.replace('app.js?v=rescue-livery1', 'app.js?v=no-s92-hud')
+          html2 = html2.replace('app.js?v=s92-avionics1', 'app.js?v=no-s92-hud')
+          html2 = html2.replace('app.js?v=chinook4', 'app.js?v=no-s92-hud')
+          idx.write_text(html2)
+          print('index cleaned', 's92-avionics.css' not in html2)
+
+          app = Path('app.js')
+          if app.exists():
+              a = app.read_text()
+              a2 = a.replace('flight.js?v=rescue-livery1', 'flight.js?v=no-s92-hud')
+              a2 = a2.replace('flight.js?v=s92-avionics1', 'flight.js?v=no-s92-hud')
+              a2 = a2.replace('flight.js?v=bell206-live1', 'flight.js?v=no-s92-hud')
+              app.write_text(a2)
+              print('app.js bust', a != a2)
+          PY
+      - name: Delete avionics assets
+        run: |
+          rm -f s92-avionics.mjs s92-avionics.css
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Remove S-92 glass cockpit display" || exit 0
+          git push
