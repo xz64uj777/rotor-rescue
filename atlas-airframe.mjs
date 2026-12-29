@@ -1,7 +1,7 @@
 // Sikorsky S-92 visual airframe (fleet index 2).
 // High cabin, twin roof turbines, sponson main gear, 4-blade main rotor.
 // Flight origin, rotor radius (~4.9) and ground datum stay on the existing Atlas physics.
-import {falconSurface,falconPoint} from './falcon-airframe.mjs?v=bell206-live1';
+import {falconSurface,falconPoint} from './falcon-airframe.mjs?v=rescue-livery1';
 
 export const atlasSections = Object.assign(
   [
@@ -24,9 +24,9 @@ export const atlasSections = Object.assign(
 export const atlasRotor = [0, 1.62, 0, 4.9];
 
 export function buildAtlas(T, craft, details, { mesh, box, ell, tube, rotor }) {
-  // Civil / SAR S-92: pure white + deep blue cheat line (high contrast vs old cream/red Atlas)
-  const white = 0xf5f5f5;
-  const blue = 0x0a3a7a;
+  // Offshore / SAR S-92: white + deep rescue red (distinct from Bell 206 orange EMS)
+  const white = 0xf2f4f6;
+  const blue = 0xb71c1c;  // SAR red (var name kept for minimal diff)
   const metal = 0x8a9498;
   const dark = 0x1e282c;
   const glass = 0x1a3a4a;
@@ -53,7 +53,7 @@ export function buildAtlas(T, craft, details, { mesh, box, ell, tube, rotor }) {
   // Main fuselage — taller greenhouse profile
   skin(S, -2.9, 2.75, 0, tau, 0, paint, true);
 
-  // Wide blue cheat line mid-cabin
+  // Wide SAR-red cheat line mid-cabin
   skin(S, -2.55, 2.35, Math.PI + 0.15, tau - 0.15, 0.03, stripe);
 
   // Cockpit windscreen + side glass
@@ -151,7 +151,7 @@ export function buildAtlas(T, craft, details, { mesh, box, ell, tube, rotor }) {
     w.rotation.z = Math.PI / 2;
   }
 
-  // Tail boom (white with blue top stripe)
+  // Tail boom (white with red top stripe)
   const boom = [
     [1.55, 0.5, 0.42, 0.32],
     [2.3, 0.46, 0.38, 0.34],
@@ -163,7 +163,7 @@ export function buildAtlas(T, craft, details, { mesh, box, ell, tube, rotor }) {
   skin(boom, 1.55, 5.3, 0, tau, 0, paint, true);
   skin(boom, 1.7, 5.15, -0.2, 0.2, 0.02, stripe);
 
-  // Vertical fin in blue
+  // Vertical fin in red
   const fin = [
     [4.25, 0.04, 0.12, 0.75],
     [4.6, 0.1, 0.5, 1.05],
@@ -173,7 +173,7 @@ export function buildAtlas(T, craft, details, { mesh, box, ell, tube, rotor }) {
   ];
   skin(fin, 4.25, 5.45, 0, tau, 0, stripe, true);
 
-  // Horizontal stabilizers with blue tips
+  // Horizontal stabilizers with red tips
   for (const sign of [-1, 1]) {
     const wing = box(white, sign * 0.6, 0.62, 3.95, 1.2, 0.1, 0.58, craft);
     wing.rotation.y = sign * 0.1;

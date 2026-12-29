@@ -1,5 +1,5 @@
 // Bell 206 JetRanger-inspired visual airframe (fleet index 0).
-// High-contrast white + civil blue so the redesign is obvious vs old cream/orange Falcon.
+// EMS rescue livery: white airframe + high-vis safety orange (distinct from S-92 red SAR).
 // Flight origin, skid clearance, rotor radius (~4.35) unchanged.
 
 export const falconSections = [
@@ -71,9 +71,9 @@ export function falconSurface(sections, z0, z1, a0, a1, offset = 0, closed = fal
 }
 
 export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) {
-  // High contrast vs old Falcon (cream + orange 0xe86d25)
-  const paint = 0xffffff;
-  const accent = 0x0b3d8c;
+  // Classic civil EMS: white + high-vis orange stripe
+  const paint = 0xf7f8f6;
+  const accent = 0xe85a12;
   const metal = 0x9aa3a6;
   const dark = 0x1a2226;
   const glass = 0x1a3344;
@@ -145,7 +145,7 @@ export function buildFalcon(T, craft, details, { box, ell, tube, mesh, rotor }) 
     [1.2, 0.24, 0.15, 0.96],
     [1.4, 0.12, 0.08, 0.9]
   ];
-  surface(cowling, -0.35, 1.4, 0, tau, 0, material(0x5a6a7a, 0.4, 0.25), true);
+  surface(cowling, -0.35, 1.4, 0, tau, 0, material(0x4a5560, 0.4, 0.25), true);
   for (const sign of [-1, 1]) {
     ell(dark, sign * 0.22, 0.98, -0.15, 0.12, 0.08, 0.06, details);
   }
