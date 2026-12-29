@@ -85,6 +85,36 @@ export function buildChinook(T,craft,details,h){
   nav(side*1.49,-.25,.70,side<0?0xff3838:0x38ff80);
   tube(details,[side*1.22,.62,-1.95],[side*1.25,.62,1.9],.022,0x4b5147);
  }
+ // Exterior panel lines and fittings follow the cabin instead of floating over it.
+ const seam=mat(0x535a4d,.85),highlight=mat(0x959a86,.75),grille=mat(0x303b35,.8);
+ for(const side of [-1,1]){
+  const angle=(a,b)=>side>0?[a,b]:[Math.PI-b,Math.PI-a];
+  for(const z of [-2.93,-2.36,-1.17,.08,1.33,2.52])
+   patch(z,z+.012,...angle(-.68,.68),.021,seam,details);
+  for(const a of [-.60,.62])patch(-2.85,2.54,...angle(a,a+.009),.022,seam,details);
+  // Rivets along the upper cabin rail and the sponson edge.
+  for(let z=-2.25;z<2.50;z+=.19){
+   for(const a of [-.50,.51]){const theta=side>0?a:Math.PI-a;const p=falconPoint(S,z,theta,.034);ell(0x4f584d,p[0],p[1],p[2],.024,.022,.025,details);}
+  }
+  // Rectangular mesh screen, external rescue step, grab handles and door latch.
+  for(const z of [-2.89,2.72]){
+   for(let j=0;j<5;j++)patch(z+j*.06,z+j*.06+.023,...angle(.35,.55),.036,grille,details);
+  }
+  tube(details,[side*1.32,-.56,-2.98],[side*1.67,-.87,-2.98],.035,metal);
+  tube(details,[side*1.32,-.56,-2.30],[side*1.67,-.87,-2.30],.035,metal);
+  tube(details,[side*1.67,-.87,-2.98],[side*1.67,-.87,-2.30],.042,dark);
+  tube(details,[side*1.32,.36,-3.00],[side*1.37,.36,-2.61],.025,metal);
+  box(0xb4b8a8,side*1.34,.04,-2.53,.035,.05,.14,details);
+  // Tail bumper, side antenna and roof access panels.
+  tube(details,[side*.82,-.45,3.83],[side*.91,-.84,4.28],.07,dark);
+  box(0x50584c,side*.56,1.14,-1.20,.62,.025,.46,details);
+  box(0x50584c,side*.55,1.16,.82,.62,.025,.46,details);
+ }
+ // Nose sensor and protective fittings.
+ ell(0x303a35,0,-.38,-4.46,.28,.17,.10,craft);
+ ell(0xa1c3c7,0,-.38,-4.55,.12,.08,.025,details);
+ tube(details,[-.72,-.60,-4.03],[-.98,-1.01,-4.25],.038,metal);
+ tube(details,[.72,-.60,-4.03],[.98,-1.01,-4.25],.038,metal);
  // Front and aft gearbox pylons have flat upper decks and sloped leading edges.
  const front=Object.assign([[-3.69,.23,.10,.92],[-3.43,.54,.31,1.14],[-3.13,.66,.40,1.15],[-2.79,.69,.43,1.15],[-2.43,.64,.37,1.13],[-2.05,.48,.22,1.04],[-1.67,.10,.07,.98]],{profile:.54});
  const aft=Object.assign([[1.75,.15,.10,.95],[2.04,.42,.31,1.14],[2.38,.60,.52,1.32],[2.78,.73,.66,1.31],[3.15,.75,.66,1.31],[3.51,.68,.58,1.28],[3.89,.49,.38,1.20],[4.18,.10,.09,1.00]],{profile:.50});

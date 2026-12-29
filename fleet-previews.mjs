@@ -1,9 +1,9 @@
 // Static previews from the exact same mesh builders as flight. One temporary renderer,
 // no animation loop, no permanent extra WebGL context. Old art remains as a fallback.
 import * as T from './assets/three.js';
-import {fleetAirframe,fleetRotor,falconSkids} from './fleet-models.mjs?v=bell206-live1';
+import {fleetAirframe,fleetRotor,falconSkids} from './fleet-models.mjs?v=chinook2';
 // Chinook uses dedicated realistic artwork, not the simplified flight mesh.
-const cache=new Map([[3,'assets/chinook.webp?v=rotor84']]);
+const cache=new Map();
 let scheduled=false,unavailable=false;
 function release(root){
  const geometries=new Set(),materials=new Set();
