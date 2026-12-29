@@ -1,4 +1,4 @@
-import {refreshFleetPreviews} from './fleet-previews.mjs?v=medevac-polish2';
+import {refreshFleetPreviews} from './fleet-previews.mjs?v=chinook3';
 import {floodCapacity,floodTotal,floodProfile} from './middle-rescues.mjs?v=me9-test1';
 import {migrateFleetCare,conditionStatus,serviceQuote,serviceAircraft,applyFlightWear,completeCrewRecovery,recoveryAircraft} from './fleet-care.mjs?v=medevac-intel1';
 import {forwardBases,migrateForwardBases,buyForwardBase,missionForwardBase,migrateForwardLaunch,launchForwardBase,forwardReserve} from './forward-bases.mjs?v=rotor58';
