@@ -86,7 +86,8 @@ export function buildChinook(T,craft,details,h){
   tube(details,[side*1.22,.62,-1.95],[side*1.25,.62,1.9],.022,0x4b5147);
  }
  // Exterior panel lines and fittings follow the cabin instead of floating over it.
- const seam=mat(0x535a4d,.85),highlight=mat(0x959a86,.75),grille=mat(0x303b35,.8);
+ const seam=mat(0x535a4d,.85),grille=mat(0x303b35,.8);
+ const rivetPositions=[];
  for(const side of [-1,1]){
   const angle=(a,b)=>side>0?[a,b]:[Math.PI-b,Math.PI-a];
   for(const z of [-2.93,-2.36,-1.17,.08,1.33,2.52])
@@ -94,7 +95,7 @@ export function buildChinook(T,craft,details,h){
   for(const a of [-.60,.62])patch(-2.85,2.54,...angle(a,a+.009),.022,seam,details);
   // Rivets along the upper cabin rail and the sponson edge.
   for(let z=-2.25;z<2.50;z+=.19){
-   for(const a of [-.50,.51]){const theta=side>0?a:Math.PI-a;const p=falconPoint(S,z,theta,.034);ell(0x4f584d,p[0],p[1],p[2],.024,.022,.025,details);}
+   for(const a of [-.50,.51]){const theta=side>0?a:Math.PI-a;const p=falconPoint(S,z,theta,.034);rivetPositions.push(p);}
   }
   // Rectangular mesh screen, external rescue step, grab handles and door latch.
   for(const z of [-2.89,2.72]){
@@ -110,6 +111,11 @@ export function buildChinook(T,craft,details,h){
   box(0x50584c,side*.56,1.14,-1.20,.62,.025,.46,details);
   box(0x50584c,side*.55,1.16,.82,.62,.025,.46,details);
  }
+ // One instanced mesh keeps the fasteners inexpensive on mobile GPUs.
+ const rivets=new T.InstancedMesh(new T.SphereGeometry(1,6,4),mat(0x4f584d,.86),rivetPositions.length);
+ const rivetTransform=new T.Object3D();
+ rivetPositions.forEach((p,i)=>{rivetTransform.position.set(...p);rivetTransform.scale.set(.024,.022,.025);rivetTransform.updateMatrix();rivets.setMatrixAt(i,rivetTransform.matrix);});
+ rivets.instanceMatrix.needsUpdate=true;rivets.frustumCulled=false;details.add(rivets);
  // Nose sensor and protective fittings.
  ell(0x303a35,0,-.38,-4.46,.28,.17,.10,craft);
  ell(0xa1c3c7,0,-.38,-4.55,.12,.08,.025,details);
@@ -123,6 +129,23 @@ export function buildChinook(T,craft,details,h){
   const cap=mesh(new T.CylinderGeometry(.32,.38,.09,20),0x484f48,x,y-.13,z,craft);
   tube(craft,[x,y-.18,z],[x,y-.025,z],.125,metal);
   rotor(x,y,z,r);
+ }
+ // Rear ramp perimeter and panel structure remain readable from the chase camera.
+ for(const z of [3.23,3.52,3.81,4.08])patch(z,z+.025,Math.PI+.40,tau-.40,.036,seam,details);
+ for(const a of [Math.PI+.57,Math.PI+.88,Math.PI+1.19,Math.PI+1.50,Math.PI+1.81,Math.PI+2.12,Math.PI+2.43])
+  patch(3.13,4.26,a,a+.014,.039,seam,details);
+ for(const side of [-1,1]){
+  box(0xb33a30,side*.70,-.35,3.97,.16,.13,.09,details);
+  box(0xe5d6aa,side*.69,-.18,3.97,.10,.08,.09,details);
+ }
+ // Rotor transmission guards, blade pitch links and swashplate hardware.
+ for(const [x,y,z] of chinookMounts){
+  const collar=mesh(new T.CylinderGeometry(.30,.34,.14,20),metal,x,y-.10,z,details);
+  for(let j=0;j<3;j++){
+   const a=j*tau/3,px=Math.cos(a),pz=Math.sin(a);
+   tube(details,[x+.18*px,y-.12,z+.18*pz],[x+.50*px,y-.04,z+.50*pz],.027,metal);
+   ell(dark,x+.48*px,y-.04,z+.48*pz,.06,.045,.06,details);
+  }
  }
  // Closed rear loading ramp with skin-following perimeter, hinges and tie-down points.
  for(const side of [-1,1]){
