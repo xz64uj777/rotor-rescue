@@ -1,0 +1,69 @@
+/* S-92 glass cockpit overlay — fleet index 2 only */
+.s92-glass{
+  position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);z-index:5;width:min(720px,96vw);
+  pointer-events:none;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.s92-mfd-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;pointer-events:auto}
+.s92-mfd{
+  background:#0b1419f2;border:1px solid #3d6b5a;border-radius:6px;padding:6px 7px;
+  color:#c8e6d8;min-height:118px;display:flex;flex-direction:column;gap:4px;
+  box-shadow:0 4px 18px #0008;
+}
+.s92-mfd-label{font-size:9px;letter-spacing:.12em;color:#6fbf9a;font-weight:700}
+.s92-adi{
+  position:relative;flex:1;min-height:48px;overflow:hidden;border-radius:4px;
+  background:#1a3040;border:1px solid #2a4a55;
+}
+.s92-horizon{
+  position:absolute;left:-20%;right:-20%;top:35%;height:120%;
+  background:linear-gradient(#5a8aaa 0 50%,#6b5a3a 50% 100%);
+  transform-origin:center 20%;
+}
+.s92-aircraft-ref{
+  position:absolute;left:50%;top:42%;width:28px;height:2px;margin-left:-14px;
+  background:#ffd56a;box-shadow:0 0 0 1px #0008;
+}
+.s92-aircraft-ref:before,.s92-aircraft-ref:after{
+  content:'';position:absolute;top:-3px;width:8px;height:2px;background:#ffd56a
+}
+.s92-aircraft-ref:before{left:-6px}.s92-aircraft-ref:after{right:-6px}
+.s92-pfd-nums{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:11px}
+.s92-pfd-nums span{color:#7a9e90;font-size:8px;margin-right:4px}
+.s92-pfd-nums strong{color:#e8fff4;font-variant-numeric:tabular-nums}
+.s92-radar{width:100%;height:auto;border-radius:3px;background:#0a1218;image-rendering:pixelated}
+.s92-nav-meta{display:flex;justify-content:space-between;font-size:9px;color:#8fbfa8}
+.s92-bars{display:grid;gap:5px;flex:1}
+.s92-bar{display:grid;grid-template-columns:28px 1fr 44px;align-items:center;gap:4px;font-size:10px}
+.s92-bar-track{height:8px;background:#1a2a28;border-radius:2px;overflow:hidden;border:1px solid #2e4a42}
+.s92-bar-track>i{display:block;height:100%;width:50%;background:linear-gradient(90deg,#2d8f6f,#7dffb0);border-radius:1px}
+.s92-caution{font-size:9px;letter-spacing:.04em;color:#9fd9b8;padding-top:2px}
+.s92-caution[data-warn="1"]{color:#ffb4a0;font-weight:700}
+.s92-afcs-modes{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.s92-afcs-modes button{
+  pointer-events:auto;border:1px solid #3d6b5a;background:#13241f;color:#b6e0cc;
+  border-radius:4px;padding:5px 2px;font-size:10px;font-weight:700;cursor:pointer
+}
+.s92-afcs-modes button.active{background:#1d5c45;border-color:#7dffb0;color:#e8fff6}
+.s92-afcs-status{font-size:9px;color:#9fd9b8;margin-top:auto}
+.s92-sar{font-size:9px;color:#ffd56a;font-weight:700}
+.s92-egpws{
+  position:absolute;left:50%;top:-36px;transform:translateX(-50%);
+  background:#8b1e18;color:#fff;font-weight:800;letter-spacing:.08em;
+  padding:6px 14px;border-radius:4px;font-size:13px;animation:s92-blink 0.6s step-end infinite
+}
+.s92-egpws[data-level="caution"]{background:#8a6a12}
+.s92-callout{
+  position:absolute;left:50%;top:-64px;transform:translateX(-50%);
+  background:#1a2a28ee;border:1px solid #7dffb0;color:#e8fff4;
+  padding:4px 10px;border-radius:4px;font-size:11px;font-weight:700
+}
+@keyframes s92-blink{50%{opacity:.45}}
+@media (max-width:700px){
+  .s92-mfd-row{grid-template-columns:1fr 1fr}
+  .s92-glass{bottom:max(88px,env(safe-area-inset-bottom))}
+}
+@media (max-width:420px){
+  .s92-mfd{min-height:100px;padding:4px}
+  .s92-pfd-nums{font-size:10px}
+}
