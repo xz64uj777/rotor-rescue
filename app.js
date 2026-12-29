@@ -42,7 +42,7 @@ const levels=[
 ['Shoal Light','Cape Wren','Lighthouse relief','coast','Storm',3800,'A winter storm has cut the causeway to Shoal Light. Lift the supply crate from the harbor dock, set it down in the lighthouse yard, then winch the keeper from beside the tower and carry them home.'],
 ['Rime Ridge','Granite Pass','Avalanche control','mountain','Snow',4200,'A blizzard has loaded four slopes above the pass road. Fly each marked drop point and release a charge from 50–90 ft. Six charges for four slopes, so make every drop count, then land at base.'],
 ['Smoke Line','Pine Lake','Fire crew resupply','forest','Smoke',4000,'A wind-driven forest fire is closing on the ridge. Sling the portable pump module from the lake camp to the clearing above the smoke, release it when supported, and keep clear of the fire core. Loaner Skycrane provided.']];
-const fleet=[['Bell 206 JetRanger',120,320,180,0],['Kestrel M4',165,420,148,850],['Atlas H7',210,900,205,1500],['Chinook CH-47',320,1400,190,2400],['Titan SC-64 Skycrane',320,3500,155,4500],['Raven SAR-6',250,520,198,2400],['Airbus H145',900,800,150,4200],['Lifeline ME-9',280,480,205,3100]];
+const fleet=[['Bell 206 JetRanger',120,320,180,0],['Kestrel M4',165,420,148,850],['Sikorsky S-92',210,900,205,1500],['Chinook CH-47',320,1400,190,2400],['Titan SC-64 Skycrane',320,3500,155,4500],['Raven SAR-6',250,520,198,2400],['Airbus H145',900,800,150,4200],['Lifeline ME-9',280,480,205,3100]];
 const activeAircraft=i=>Number.isInteger(i)&&i!==1&&!!fleet[i];
 const loads=[85,260,100,1200,110,220,110,110,85,750,950,1450,115,115,110,110,110,110,0,250,0,760];
 const aircraftAdvice=[
