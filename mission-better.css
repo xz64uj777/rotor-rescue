@@ -1,0 +1,10 @@
+.intel-panel .micro{letter-spacing:.06em;color:#5a7a6a;margin-bottom:4px}
+.intel-warn{color:#8a3b12!important}
+#airframeIntegrity{
+  display:inline-block;font-size:12px;font-weight:800;line-height:1.15;
+  padding:3px 7px;border:1px solid #ffffff55;border-radius:5px;
+  background:#1e302ce5;color:#dff5ea;white-space:nowrap
+}
+#airframeIntegrity[data-tone=warn]{background:#5a4a18e8;color:#ffefc2;border-color:#e8c86a}
+#airframeIntegrity[data-tone=bad]{background:#5a2218e8;color:#ffe4dc;border-color:#ff9690}
+#airframeIntegrity[data-tone=fire]{background:#7b2c26;color:#fff2e8;border-color:#ff9690}
