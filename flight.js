@@ -647,7 +647,7 @@ export async function fly(id,level,air,s,events,forceClassic=false,missionOption
  const medevacSkip=document.createElement('button');medevacSkip.type='button';medevacSkip.textContent='Skip optional pickup';medevacSkip.hidden=true;
  if(medevacMission)winchStack.append(medevacSkip);
  medevacSkip.onclick=()=>{if(paused||ended||hoist||cableDeploy||cableDown)return;const next=medevacSkipOptional(medevac);if(next===medevac)return;medevac=next;syncMedevacTarget();msg('Dispatch: Optional pickup skipped. Return to base.');};
- const medevacStatus=document.createElement('span');medevacStatus.id='medevacIntegrity';medevacStatus.textContent='Airframe 100%';medevacStatus.dataset.underFire='false';field.querySelector('#instruments').append(medevacStatus);medevacStatus.id='airframeIntegrity';const _baseIntegrity=(s.fleetCare&&s.fleetCare[s.craft]&&Number.isFinite(s.fleetCare[s.craft].condition))?s.fleetCare[s.craft].condition:100;let flightIntegrity=_baseIntegrity;medevacStatus.textContent=integrityLabel(flightIntegrity);medevacStatus.dataset.tone=integrityTone(flightIntegrity);
+ const medevacStatus=document.createElement('span');medevacStatus.id='airframeIntegrity';medevacStatus.textContent='Airframe 100%';medevacStatus.dataset.underFire='false';field.querySelector('#instruments').append(medevacStatus);const _baseIntegrity=(s.fleetCare&&s.fleetCare[s.craft]&&Number.isFinite(s.fleetCare[s.craft].condition))?s.fleetCare[s.craft].condition:100;let flightIntegrity=_baseIntegrity;medevacStatus.textContent=integrityLabel(flightIntegrity);medevacStatus.dataset.tone=integrityTone(flightIntegrity);
  function syncCrewTarget(){
   const p=crewOps.crewGuidance(crew);
   target.x=p.x;target.z=p.z;gy=height(p.x,p.z);

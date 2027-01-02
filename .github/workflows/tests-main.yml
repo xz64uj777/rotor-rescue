@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Nightly safety net: pushes made by bots with GITHUB_TOKEN do not
+  # trigger the push event, so this catches anything that slipped through.
+  schedule:
+    - cron: '30 4 * * *'
 permissions:
   contents: read
 jobs:

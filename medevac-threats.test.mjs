@@ -6,6 +6,7 @@ import {medevacState,medevacPickup,medevacLanding,medevacSkipOptional,medevacCri
 import {contractSettlement} from './airlift-missions.mjs';
 import {floodProfile} from './middle-rescues.mjs';
 import {migrateFleetCare,applyFlightWear} from './fleet-care.mjs';
+import {integrityLabel,integrityTone} from './mission-better.mjs';
 
 const [ridge,hospitalRun]=medevacThreatZones;
 const step=(q,zone,phase,overrides={})=>medevacThreatStep(q,{phase,x:zone.x,z:zone.z,aboveGround:0,dt:10,...overrides});
@@ -82,6 +83,8 @@ test('threats are intel only and airframe status uses visible instruments',()=>{
  const flight=readFileSync(new URL('./flight.js',import.meta.url),'utf8');
  assert.doesNotMatch(flight,/medevacZoneVisuals|medevacMapZones|medevac-zone-|Red threat|Two threat zones marked/);
  assert.match(flight,/field\.querySelector\('#instruments'\)\.append\(medevacStatus\)/);
- assert.match(flight,/threatZone\?' · UNDER FIRE':''/);
+ assert.match(flight,/integrityLabel\(flightIntegrity,!!threatZone\)/);
+ assert.match(flight,/integrityTone\(flightIntegrity,!!threatZone\)/);
+ assert.match(integrityLabel(50,true),/UNDER FIRE/);assert.doesNotMatch(integrityLabel(50,false),/UNDER FIRE/);assert.equal(integrityTone(50,true),'fire');
  assert.match(flight,/medevacMission&&!medevacWheelsUp&&!grounded/);
 });

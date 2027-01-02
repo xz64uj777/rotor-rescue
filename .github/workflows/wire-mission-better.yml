@@ -9,6 +9,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/wire_mission_better.py
+      # Pushes made with GITHUB_TOKEN do not trigger "Tests on main",
+      # so the tests must run here before anything is published.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Regression tests (blocks the push on failure)
+        run: node --test *.test.mjs
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

@@ -1,0 +1,12 @@
+Rotor Rescue
+Copyright (c) 2026 KY. All rights reserved.
+
+This source code, game content, and assets are the original work of KY.
+No rights to copy, modify, or redistribute this work are granted without
+explicit written permission from the author.
+
+Third-party components:
+
+- assets/three.js — Three.js, Copyright 2010-2023 Three.js Authors,
+  licensed under the MIT License. The license notice is retained in the
+  file header.

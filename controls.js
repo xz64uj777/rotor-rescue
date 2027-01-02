@@ -67,6 +67,8 @@ export function flightControls(field, settings, message, calibration = {}) {
   function waitForMotion(){
     clearTimeout(sensorTimer);
     pad.style.display='';
+    // Only nudge for motion on devices that actually report orientation (phones/tablets); desktops fly with keys/arrows.
+    if(!('DeviceOrientationEvent' in window)||window.matchMedia?.('(pointer:coarse)')?.matches===false)return;
     sensorTimer=setTimeout(()=>{if(active&&!calibration.neutral)message('No motion data yet. Move your device slightly; arrows remain available.');},1500);
   }
   function orient(e) {

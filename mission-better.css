@@ -8,3 +8,5 @@
 #airframeIntegrity[data-tone=warn]{background:#5a4a18e8;color:#ffefc2;border-color:#e8c86a}
 #airframeIntegrity[data-tone=bad]{background:#5a2218e8;color:#ffe4dc;border-color:#ff9690}
 #airframeIntegrity[data-tone=fire]{background:#7b2c26;color:#fff2e8;border-color:#ff9690}
+/* Keep the chip readable on narrow screens (e.g. Galaxy Fold cover display). */
+@media(max-width:560px){#airframeIntegrity{font-size:13px;padding:4px 6px;max-width:145px;white-space:normal}}

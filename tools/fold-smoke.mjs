@@ -85,7 +85,7 @@ async function run(dir,label,viewport){
   await page.locator('#hookCameraView').waitFor({timeout:30000});
   await page.locator('#hookCameraView').click();
   await snapshot('05-hook-view');
-  assert.ok(await page.locator('#medevacIntegrity').isVisible());
+  assert.ok(await page.locator('#airframeIntegrity').isVisible());
   if(label==='after'){
    for(const selector of ['#pause','#flightOptions','#flightSoundToggle','#hookCameraView']){
     const bounds=await page.locator(selector).boundingBox();
